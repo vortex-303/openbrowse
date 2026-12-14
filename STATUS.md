@@ -41,6 +41,7 @@ no remote yet). Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
 ### Verification
 
 - `cargo test`: 17/17.
+- MCP image content fix: OpenCode rejected the Anthropic-style `{type:"image",source:{media_type,data}}` block; server now emits MCP-spec `{type:"image", data, mimeType}`; verified in live session (screenshot rendered in-chat) and in smoke.
 - `python3 scripts/smoke.py`: 16/16 checks with isolated headless Chrome (navigate, page_snapshot refs, console error, inspect contrast/tokens, design_audit, screenshot image block, latest.png, click, eval, read_page, compare mismatch=0.0 + image, activity.jsonl, close).
 - Extension bridge plumbing: fake-extension probe passed native host `ready` → `hello` → MCP `tabs_context` → host forward → fake response. Installer tested with a temp HOME (writes all browser manifests + wrapper).
 - Plugin is active in the user's global OpenCode config: `~/.config/opencode/opencode.json` has `"plugins": ["/Users/n/openbrowse/packages/opencode-plugin"]` (backup `opencode.json.bak-20261214-pre-openbrowse`). Live session tool catalog shows the 26 openbrowse tools and the MCP instructions; a live `tools["openbrowse"].tabs_context({})` call returned `{"backend":"cdp","running":false,"tabs":[]}`.

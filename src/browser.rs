@@ -1375,14 +1375,8 @@ pub async fn run_mcp_server() -> Result<()> {
                         }
                         content.push(json!({"type":"text","text":value_to_text(text_value)}));
                         if let Some(data) = image {
-                            content.push(json!({
-                                "type":"image",
-                                "source":{
-                                    "type":"base64",
-                                    "media_type":mime,
-                                    "data":data
-                                }
-                            }));
+                            // MCP image content block (spec 2024-11-05): flat data + mimeType.
+                            content.push(json!({"type":"image","data":data,"mimeType":mime}));
                         }
                         json!({
                             "jsonrpc":"2.0",

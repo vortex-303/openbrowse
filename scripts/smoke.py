@@ -125,7 +125,7 @@ def main():
         images = [c for c in result.get("content", []) if c.get("type") == "image"]
         shot_path = data.get("path", "")
         latest = Path(env["OPENBROWSE_CONFIG_DIR"]) / "browser" / "screenshots" / "latest.png"
-        check("screenshot", bool(images) and images[0]["source"]["media_type"] == "image/png" and Path(shot_path).is_file(), f"image block + {Path(shot_path).name}")
+        check("screenshot", bool(images) and images[0].get("mimeType") == "image/png" and bool(images[0].get("data")) and Path(shot_path).is_file(), f"image block ({images[0].get('mimeType') if images else 'none'}) + {Path(shot_path).name}")
         check("latest.png", latest.is_file() and latest.stat().st_size > 0, str(latest.name))
 
         result, data = call("click", {"selector": "#go"})
