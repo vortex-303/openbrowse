@@ -43,12 +43,13 @@ no remote yet). Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
 - `cargo test`: 17/17.
 - `python3 scripts/smoke.py`: 16/16 checks with isolated headless Chrome (navigate, page_snapshot refs, console error, inspect contrast/tokens, design_audit, screenshot image block, latest.png, click, eval, read_page, compare mismatch=0.0 + image, activity.jsonl, close).
 - Extension bridge plumbing: fake-extension probe passed native host `ready` → `hello` → MCP `tabs_context` → host forward → fake response. Installer tested with a temp HOME (writes all browser manifests + wrapper).
-- Real Chrome extension not yet loaded in the user's Chrome profile; real native host not yet installed in the real HOME (only tested with temp HOME). Global OpenCode config not modified — user will add the plugin path (or `opencode plugin add` after publishing).
+- Plugin is active in the user's global OpenCode config: `~/.config/opencode/opencode.json` has `"plugins": ["/Users/n/openbrowse/packages/opencode-plugin"]` (backup `opencode.json.bak-20261214-pre-openbrowse`). Live session tool catalog shows the 26 openbrowse tools and the MCP instructions; a live `tools["openbrowse"].tabs_context({})` call returned `{"backend":"cdp","running":false,"tabs":[]}`.
+- Real Chrome extension not yet loaded in the user's Chrome profile; real native host not yet installed in the real HOME (only tested with temp HOME).
 
 ## Not done yet / next
 
 1. **Real-time viewer effort (agreed)**: Sculta (or similar) watches `latest.png` + tails `activity.jsonl`, or a live stream/RPC; decide event schema and viewer UI. Possibly add human takeover / richer live events.
-2. **Distribution (agreed)**: decide GitHub remote/repo name, add release workflow for prebuilt binaries (macOS arm64/x86_64, Linux), publish `opencode-openbrowse` to npm, extension packaging/Web Store, LICENSE/author naming, maybe paid marketplace listing.
+2. **Distribution (agreed)**: `.github/workflows/release.yml` added (builds macOS arm64/x86_64 + Linux x86_64/arm64 tarballs on `v*` tags). Still to do: create the GitHub remote (`gh` is logged in as vortex-303; `vortex-303/openbrowse` does not exist yet; decide public vs private), push, tag `v0.1.0`, publish `opencode-openbrowse` to npm, extension packaging/Web Store, final LICENSE/author naming for any paid listing.
 3. **Hardening**: extension per-origin optional permissions; Windows native host not supported yet; compare sheet latest sync; concurrency (one browser per MCP process); TUI footer/panel part for the plugin if wanted.
 
 ## Quick checks
