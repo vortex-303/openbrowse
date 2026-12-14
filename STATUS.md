@@ -4,14 +4,16 @@ Last updated: 2026-12-14.
 
 ## What this is
 
-Standalone browser engine + MCP server extracted from Parity's browser layer
-(`browser.rs`, `browser_tools.rs`, `chrome_native.rs`, `image_fit.rs`, `ocr.rs`).
-One implementation serves Parity's TUI and OpenCode (or any MCP client).
+Standalone browser engine + MCP server extracted from Parity's browser layer as a
+**separate branch of the engine** — Parity is left untouched and keeps its own copy.
+One engine serves OpenCode (via the plugin/MCP) and any other MCP client.
 
-Location: `/Users/n/openbrowse` (git repo, initial commit local, no remote yet).
-Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
+Location: `/Users/n/openbrowse` (git repo, initial commit `0037f96` + plugin work,
+no remote yet). Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
 
-## Done (MVP)
+## Done
+
+### Core engine (0.1.0)
 
 - Rust crate + binary `openbrowse`:
   - `openbrowse mcp` (default): MCP stdio server, 26 browser tools, `serverInfo.name = openbrowse`, usage instructions in MCP `initialize`.
@@ -24,19 +26,30 @@ Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
 - Image engine: standalone default `auto` → `native` (screenshot/compare return MCP image blocks + saved path); `ocr` (macOS Vision helper via `scripts/install-ocr.sh`), `off` (path only).
 - Real-time groundwork: newest screenshot mirrored to `<config>/browser/screenshots/latest.png`; every tool call appended to `<config>/browser/activity.jsonl` (no args/typed text); in-page agent overlay in headed mode.
 - Docs: README, extension/README, `examples/opencode.json`, MIT LICENSE, `scripts/smoke.py`.
-- Verified:
-  - `cargo test`: 17/17.
-  - `python3 scripts/smoke.py`: 14/14 checks with isolated headless Chrome (navigate, page_snapshot refs, console error, inspect contrast/tokens, design_audit, screenshot image block, click, eval, read_page, compare mismatch=0.0 + image, close).
-  - Extension bridge plumbing: fake-extension probe passed native host `ready` → `hello` → MCP `tabs_context` → host forward → fake response. Installer tested with a temp HOME (writes all browser manifests + wrapper).
-  - OpenCode 2.4.5: temp project `opencode.json` with `mcp.servers.openbrowse` (`protocol: legacy`) → `opencode mcp list` shows `✓ openbrowse connected` (second call after project loads).
+
+### OpenCode plugin (`packages/opencode-plugin`, npm name `opencode-openbrowse`)
+
+- Plugin package with `Plugin.define({ id: "openbrowse" })` server part:
+  - auto-registers the `openbrowse` MCP via `ctx.mcp.transform` (local, `protocol: "legacy"`, codemode default true); resolves binary from `options.binary` → `OPENBROWSE_BIN` → `~/.local/bin/openbrowse` → Homebrew paths → `~/openbrowse/target/release/openbrowse` → `openbrowse` on PATH;
+  - options: `binary`, `headless`, `backend`, `imageEngine`, `codemode`;
+  - commands `web-review` and `web-compare` (renamed from `review`/`compare` to avoid colliding with OpenCode's built-in `/review`; verified built-in `/review` stays intact).
+- Verified with OpenCode 2.4.5 in a temp project whose `opencode.json` has only `"plugins": ["/Users/n/openbrowse/packages/opencode-plugin"]`:
+  - `opencode plugin list` → `openbrowse local /Users/n/openbrowse/packages/opencode-plugin`;
+  - server log → `mcp connected server=openbrowse tools=26`;
+  - API `/api/mcp` for that location → `openbrowse connected`; `/api/command` → `web-review`, `web-compare` registered alongside built-in `review`.
+
+### Verification
+
+- `cargo test`: 17/17.
+- `python3 scripts/smoke.py`: 16/16 checks with isolated headless Chrome (navigate, page_snapshot refs, console error, inspect contrast/tokens, design_audit, screenshot image block, latest.png, click, eval, read_page, compare mismatch=0.0 + image, activity.jsonl, close).
+- Extension bridge plumbing: fake-extension probe passed native host `ready` → `hello` → MCP `tabs_context` → host forward → fake response. Installer tested with a temp HOME (writes all browser manifests + wrapper).
+- Real Chrome extension not yet loaded in the user's Chrome profile; real native host not yet installed in the real HOME (only tested with temp HOME). Global OpenCode config not modified — user will add the plugin path (or `opencode plugin add` after publishing).
 
 ## Not done yet / next
 
-1. **OpenCode plugin wrapper** (`opencode-openbrowse` npm package) for one-line install/marketplace distribution: server part registers the MCP via `ctx.mcp.transform`, adds `/review`/`/compare` commands, a web-review skill/subagent, and TUI footer/panel. MCP config entry works today without it.
-2. **Real Parity dedupe**: make Parity depend on this crate (the browser engine is still duplicated in `~/parity`; Parity untouched so far). Keep `PARITY_*` fallback and OCR/image_fit compatibility.
-3. **Real-time viewer effort**: Sculta (or similar) polls `latest.png` + tails `activity.jsonl`, or a live stream/RPC; decide event schema and viewer UI. Possibly add human takeover / live Chrome window controls.
-4. **Distribution**: decide GitHub repo/remote, release binaries (macOS arm64/x86_64, Linux), extension packaging/Web Store, LICENSE/author naming, maybe paid marketplace listing; OpenCode plugin package on npm.
-5. **Hardening**: extension per-origin optional permissions; Windows native host not supported yet; `OPENBROWSE_BROWSER_OVERLAY` docs; compare sheet latest sync; concurrency (one browser per MCP process).
+1. **Real-time viewer effort (agreed)**: Sculta (or similar) watches `latest.png` + tails `activity.jsonl`, or a live stream/RPC; decide event schema and viewer UI. Possibly add human takeover / richer live events.
+2. **Distribution (agreed)**: decide GitHub remote/repo name, add release workflow for prebuilt binaries (macOS arm64/x86_64, Linux), publish `opencode-openbrowse` to npm, extension packaging/Web Store, LICENSE/author naming, maybe paid marketplace listing.
+3. **Hardening**: extension per-origin optional permissions; Windows native host not supported yet; compare sheet latest sync; concurrency (one browser per MCP process); TUI footer/panel part for the plugin if wanted.
 
 ## Quick checks
 

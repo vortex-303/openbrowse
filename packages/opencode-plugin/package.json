@@ -1,0 +1,25 @@
+{
+  "name": "opencode-openbrowse",
+  "version": "0.1.0",
+  "description": "OpenBrowse plugin for OpenCode: auto-registers the OpenBrowse browser MCP server and adds /web-review and /web-compare commands.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "browser",
+    "mcp",
+    "design-review",
+    "web-debugging"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.5.1"
+  }
+}

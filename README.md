@@ -33,36 +33,33 @@ scripts/install.sh            # builds release, installs ~/.local/bin/openbrowse
 # or: cargo install --path .
 ```
 
-2. Add the MCP server to your OpenCode config (`~/.config/opencode/opencode.json`). V2 uses `mcp.servers`:
+2. Install the **OpenCode plugin** (recommended): add the plugin to `~/.config/opencode/opencode.json`:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "openbrowse": {
-        "type": "local",
-        "command": ["/Users/you/.local/bin/openbrowse", "mcp"],
-        "protocol": "legacy",
-        "environment": {
-          "OPENBROWSE_BROWSER_HEADLESS": "1"
-        }
-      }
-    }
-  }
+  "plugins": ["/Users/you/openbrowse/packages/opencode-plugin"]
 }
 ```
 
-- Use the absolute binary path (or make sure `openbrowse` is on OpenCode's `PATH`).
-- `"protocol": "legacy"` skips the slow 2026-07-28 MCP probe.
-- Leave out `OPENBROWSE_BROWSER_HEADLESS` to watch a real Chrome window open and work — the engine draws its cursor/“OpenBrowse is working” overlay in the page.
-- Check it: `opencode mcp list` should show `✓ openbrowse connected` (after the project loads once).
+That auto-registers the `openbrowse` MCP server (26 tools, no manual `mcp.servers` entry) and adds two slash commands:
+
+- `/web-review <url>` — console errors, failed requests, screenshot, design audit, inspect, prioritized revisions.
+- `/web-compare <url> <design>` — pixel-compare a page against a design image or reference URL, explain mismatches, re-check after edits.
+
+Options can be passed in object form: `{ "package": "/path/to/packages/opencode-plugin", "options": { "binary": "/Users/you/.local/bin/openbrowse", "headless": true, "backend": "auto", "imageEngine": "native" } }`. Once published to npm, `opencode plugin add opencode-openbrowse` will do the same.
+
+Check it: `opencode plugin list` shows `openbrowse local`, and `opencode mcp list` shows `✓ openbrowse connected` (after the project loads once).
+
+**Manual MCP alternative** (no plugin): copy the `mcp.servers.openbrowse` entry from [`examples/opencode.json`](examples/opencode.json) into your OpenCode config. Use `"protocol": "legacy"`; leave out `OPENBROWSE_BROWSER_HEADLESS` to watch a real Chrome window open and work (the engine draws its cursor/“OpenBrowse is working” overlay in the page). Use one method or the other — the plugin replaces any manual `openbrowse` MCP entry.
 
 3. Ask OpenCode something like:
 
 > Open http://localhost:3000, check console errors and failed requests, screenshot it at mobile width, and inspect the hero heading's spacing, colour tokens and contrast. Then tell me what to change.
 
 > Compare http://localhost:3000/pricing with `designs/pricing@2x.png`, list the biggest mismatches, and inspect the elements causing them.
+
+Or use `/web-review http://localhost:3000` and `/web-compare http://localhost:3000/pricing designs/pricing@2x.png`.
 
 ## Use your own Chrome (research / logged-in sites)
 
@@ -138,7 +135,11 @@ The main product is the MCP server, but it is designed to grow into a live revie
 
 ## Relationship to Parity
 
-The browser engine was extracted from Parity (`crates/core/src/browser*.rs`, `chrome_native.rs`, `image_fit.rs`, `ocr.rs`). Parity continues to ship the same engine; the intended follow-up is to make Parity depend on this crate so both TUI and OpenCode stay on one implementation. Until then this repo is a standalone extraction and Parity is untouched.
+OpenBrowse is a separate branch of the browser engine extracted from Parity (`crates/core/src/browser*.rs`, `chrome_native.rs`, `image_fit.rs`, `ocr.rs`). Parity is left alone and keeps its own copy; OpenBrowse evolves independently, with the `PARITY_*` env fallbacks kept only for compatibility. No code changes are needed in Parity to use OpenBrowse from OpenCode.
+
+## OpenCode plugin package
+
+`packages/opencode-plugin/` is the npm-ready `opencode-openbrowse` package: [see its README](packages/opencode-plugin/README.md). It has no runtime dependency besides the OpenCode plugin runtime and the `openbrowse` binary.
 
 ## License
 
