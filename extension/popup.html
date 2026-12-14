@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 13px system-ui, sans-serif; width: 280px; margin: 12px; color: #111; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    .row { margin: 4px 0; }
+    .ok { color: #147a3a; }
+    .bad { color: #a32020; }
+    button { margin-top: 8px; padding: 5px 9px; }
+    code { background: #f2f2f2; padding: 1px 3px; }
+  </style>
+</head>
+<body>
+  <h1>OpenBrowse Browser Bridge</h1>
+  <div class="row">Status: <span id="status">checking…</span></div>
+  <div class="row">Browser: <span id="browser">—</span></div>
+  <div class="row">Selected tab: <span id="tab">—</span></div>
+  <button id="reconnect">Reconnect</button>
+  <p style="color:#555">OpenBrowse uses your existing Chrome profile. Grant site access in OpenBrowse before interacting with sensitive pages.</p>
+  <script src="src/popup.js"></script>
+</body>
+</html>

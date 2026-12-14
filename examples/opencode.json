@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "openbrowse": {
+        "type": "local",
+        "command": ["/Users/you/.local/bin/openbrowse", "mcp"],
+        "protocol": "legacy",
+        "environment": {
+          "OPENBROWSE_BROWSER_HEADLESS": "1"
+        }
+      }
+    }
+  }
+}

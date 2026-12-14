@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "OpenBrowse Browser Bridge",
+  "version": "0.1.0",
+  "description": "Connects OpenBrowse to an existing Chrome tab through the local native host.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7kG4HZmYKohGjUHzJZ5k695EgD0VpBYs12038xStCOl762ZSzIw79BreRL0K/P+c69xTv+qEfEzpriuLImL6XwcjKSKa6gRdzVSK0de5CoPHbUhzYD4nblsWGmbcv9Fash1q3/5OcAlEfpCO8JoY1rs7PUNJq0VotcPo0RCHVzxB2iQf90gzvgINPtnWcNBRFzBg3z255AtjOyJDuKeFYo6hwdN4WDk6S9Ef1XCf4/BYk8ivZ1edy3p7pWYeGJM9z0VuNJFOjajKkQ8Ul1yP/HJT/YDvRE2G2PcdJ8rLOlUDtVfKoL+EBFyw90HotpKRcRv6mpGUGNf4VEwH0NxAZwIDAQAB",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "scripting",
+    "storage",
+    "activeTab",
+    "nativeMessaging",
+    "debugger",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_title": "OpenBrowse Browser",
+    "default_popup": "popup.html"
+  }
+}
