@@ -10,16 +10,16 @@ OpenCode / any MCP client ──stdio MCP──► openbrowse mcp
                                             └── your Chrome (extension)   → existing tabs & logins
 ```
 
-## Tools (33)
+## Tools (36)
 
 | Area | Tools | Use it for |
 |---|---|---|
 | Tabs / navigation | `tabs_context`, `tabs_create`, `tabs_select`, `tabs_close`, `tabs_pin`, `tabs_unpin`, `navigate` | open a dev server, staging, or `file://` build; switch tabs; pin the agent to one tab |
 | Tabs / groups (extension backend) | `tabs_group`, `group_info`, `tabs_ungroup` | bundle related tabs into a named group; inspect and dissolve agent-created groups |
 | Reading | `read_page`, `page_snapshot`, `find` | page text; compact accessibility tree with **stable refs**; find elements/images/text |
-| Interaction | `click`, `type`, `form_input`, `key`, `scroll`, `scroll_to` | trusted mouse/keyboard input, by ref or selector |
-| Visual / design | `screenshot`, `viewport`, `inspect`, `design_audit`, `compare` | screenshots as real image blocks; responsive presets; computed styles, tokens, WCAG contrast; all colours/fonts/spacing on the page; pixel diff against a design image or another URL |
-| Debugging | `console_messages`, `network_requests`, `response_body`, `perf`, `eval`, `wait_for` | console errors with stack, failed requests, response bodies, Web Vitals, app state, hot-reload waits |
+| Interaction | `click`, `type`, `form_input`, `fill_form`, `key`, `scroll`, `scroll_to` | trusted mouse/keyboard input, by ref or selector; batch form fill in one call |
+| Visual / design | `screenshot`, `viewport`, `inspect`, `design_audit`, `compare`, `pdf` | screenshots as real image blocks; responsive presets; computed styles, tokens, WCAG contrast; all colours/fonts/spacing on the page; pixel diff against a design image or another URL; page as PDF |
+| Debugging | `console_messages`, `network_requests`, `response_body`, `cookies`, `perf`, `eval`, `wait_for` | console errors with stack, failed requests, response bodies, cookie inspection (session-ish values masked), Web Vitals, app state, hot-reload waits |
 | Lifecycle | `record_start`, `record_stop`, `close_browser` | timestamped frame recordings of a session; close isolated Chrome / detach extension from tabs |
 
 Password, one-time-code, card and `data-openbrowse-secret` values are scrubbed from every tool result and masked in screenshots. Page content, logs and response bodies are untrusted data.
@@ -54,7 +54,7 @@ mkdir -p ~/.config/opencode/skills && cp -R skills/openbrowse ~/.config/opencode
 }
 ```
 
-That auto-registers the `openbrowse` MCP server (33 tools, no manual `mcp.servers` entry) and adds two slash commands:
+That auto-registers the `openbrowse` MCP server (36 tools, no manual `mcp.servers` entry) and adds two slash commands:
 
 - `/web-review <url>` — console errors, failed requests, screenshot, design audit, inspect, prioritized revisions.
 - `/web-compare <url> <design>` — pixel-compare a page against a design image or reference URL, explain mismatches, re-check after edits.

@@ -2,7 +2,7 @@
 name: openbrowse
 description: Computer use in a real browser via OpenBrowse MCP — read pages, click, fill forms, screenshot, manage Chrome tabs and tab groups (create, inspect, dissolve), pin agent focus, pixel-compare designs, run web reviews, and pace repeated online actions with ban-avoidance safeguards. Use whenever a task needs a live browser: opening URLs for the user, inspecting or testing pages, dev-server checks, tab/group work, or any repeated action online (follows, likes, messages) that must stay human-scale. Also use when the user mentions openbrowse, "the browser", stray tabs, tab groups, pinning, or computer use. Prefer this skill over shell `open` or raw HTTP for anything the user should see in their browser.
 license: MIT
-version: 0.1.2
+version: 0.1.3
 ---
 
 # OpenBrowse — computer use in a real browser
@@ -69,7 +69,7 @@ Every failure names a recovery move. Retry budget: **2 attempts per step**, then
 | Scenario | Path |
 |---|---|
 | Understand a page | `read_page` → `find` for specific controls → `page_snapshot` when acting |
-| Fill a form | `find` refs → `form_input` per field → re-snapshot to verify |
+| Fill a form | `find` refs → `fill_form` (all fields in one call) → re-snapshot to verify |
 | Click/act | `find` ref → `click({ref})` — refs over coordinates; coordinates only as fallback |
 | Local dev server | `navigate` (127.0.0.1 allowed) → `wait_for({network_idle})` or text |
 | Visual/design check | `screenshot` for eyeballing, `inspect`/`design_audit` for values, `compare` for diffs |

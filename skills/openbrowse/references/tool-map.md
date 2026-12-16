@@ -18,6 +18,7 @@ Generated from the binary's tool registrations — do not edit by hand.
 - `click` — Click an element by ref (preferred) or CSS selector with a real mouse event at its centre, or click page coordinates x,y. Reports if something covers the element.
 - `type` — Type text with real key input. With ref/selector the field is focused and its content replaced (clear:false appends). submit:true presses Enter. The text is never echoed back.
 - `form_input` — Set an input, textarea, select, checkbox, or radio value by ref or selector (fires input/change, works with React-controlled fields).
+- `fill_form` — Fill many fields in one call: fields is a list of {ref|selector, value} with the same semantics as form_input (selects, checkboxes, sensitive-field masking). Returns per-field outcomes.
 - `scroll_to` — Scroll an element into view by ref or selector.
 - `key` — Press a keyboard key such as Enter, Tab, Escape, or an arrow key.
 - `scroll` — Scroll the page with the mouse wheel (delta_y px, default 600; negative scrolls up) at x,y or the viewport centre. Reports scrollY before/after.
@@ -31,6 +32,8 @@ Generated from the binary's tool registrations — do not edit by hand.
 - `console_messages` — Read browser console messages, uncaught exceptions (with stack) and browser log entries. level: all|warn|error.
 - `network_requests` — Read page network requests: method, URL, status, type, duration, size, failures. only_errors shows HTTP >= 400 and failed requests. Use response_body for a request's body.
 - `response_body` — Read the response body of a request_id from network_requests (text, capped).
+- `cookies` — Browser cookies: list (values of session-ish names masked), set a list of {name,value,...}, or clear everything (requires {\"all\":true}).
+- `pdf` — Save the current page as a PDF into the artifacts directory; returns the path and byte size (no inline data).
 - `perf` — Page performance: TTFB, DOMContentLoaded, load, FCP, LCP, CLS, resources and transfer size, slow resources, DOM nodes, JS heap.
 - `record_start` — Start recording the page as timestamped jpeg frames (both backends); frames stream into an artifacts directory while the agent keeps working. Returns the directory immediately.
 - `record_stop` — Stop the active recording; returns the frames directory, frame count and whether it auto-stopped at the frame cap.

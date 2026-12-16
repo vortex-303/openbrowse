@@ -507,9 +507,10 @@ let sens=false;try{{sens=e.matches({sel})}}catch(x){{}}const rc=e.getBoundingCli
     )
 }
 
-pub(super) async fn form_input(conn: &Conn<'_>, args: &Value) -> Result<Value> {
-    let value = args.get("value").cloned().unwrap_or(Value::Null);
-    let body = format!(
+/// One field's fill script (shared by form_input and fill_form): sets the value with the
+/// framework-friendly setter, fires input/change, reports whether the field is sensitive.
+fn field_body(value: &Value) -> String {
+    format!(
         r#"const v={v};let sens=false;try{{sens=e.matches({sel})}}catch(x){{}}
 if(e.type==="checkbox"||e.type==="radio")e.checked=Boolean(v);
 else if(e.tagName==="SELECT"){{const o=Array.from(e.options).find(o=>o.value==String(v)||o.text.trim()===String(v));if(!o)return {{error:"option not found: "+v}};e.value=o.value}}
@@ -517,7 +518,12 @@ else{{const proto=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInput
 e.dispatchEvent(new Event("input",{{bubbles:true}}));e.dispatchEvent(new Event("change",{{bubbles:true}}));const rc=e.getBoundingClientRect();return {{set:true,sensitive:sens,x:rc.left+Math.min(rc.width/2,40),y:rc.top+rc.height/2}};"#,
         v = value,
         sel = json!(SENSITIVE)
-    );
+    )
+}
+
+pub(super) async fn form_input(conn: &Conn<'_>, args: &Value) -> Result<Value> {
+    let value = args.get("value").cloned().unwrap_or(Value::Null);
+    let body = field_body(&value);
     let result = element_call(conn, args, &body).await?;
     if let (Some(x), Some(y)) = (result["x"].as_f64(), result["y"].as_f64()) {
         overlay(conn, &format!("type({x},{y})")).await;
@@ -528,6 +534,120 @@ e.dispatchEvent(new Event("input",{{bubbles:true}}));e.dispatchEvent(new Event("
         remember_secret(s);
     }
     Ok(json!({"set": true}))
+}
+
+/// Batch form fill: many fields in one call, same per-field semantics and secret handling.
+pub(super) async fn fill_form(conn: &Conn<'_>, args: &Value) -> Result<Value> {
+    let fields = args
+        .get("fields")
+        .and_then(Value::as_array)
+        .context("fields array")?;
+    if fields.is_empty() {
+        bail!("fields is empty");
+    }
+    let mut results = Vec::new();
+    for field in fields {
+        let value = field.get("value").cloned().unwrap_or(Value::Null);
+        let target = json!({
+            "ref": field.get("ref").cloned().unwrap_or(Value::Null),
+            "selector": field.get("selector").cloned().unwrap_or(Value::Null),
+        });
+        let outcome = match element_call(conn, &target, &field_body(&value)).await {
+            Ok(result) => {
+                if result.get("sensitive").and_then(Value::as_bool) == Some(true)
+                    && let Some(s) = value.as_str()
+                {
+                    remember_secret(s);
+                }
+                json!({"set": true})
+            }
+            Err(error) => json!({"set": false, "error": format!("{error:#}")}),
+        };
+        let mut row = json!({"ref": field.get("ref").cloned().unwrap_or(Value::Null)});
+        if let (Some(object), Some(map)) = (row.as_object_mut(), outcome.as_object()) {
+            for (key, val) in map {
+                object.insert(key.clone(), val.clone());
+            }
+        }
+        results.push(row);
+    }
+    let filled = results
+        .iter()
+        .filter(|row| row.get("set").and_then(Value::as_bool) == Some(true))
+        .count();
+    Ok(json!({"filled": filled, "of": results.len(), "results": results}))
+}
+
+/// Cookie names whose values never leave a tool result unmasked.
+fn sensitive_cookie(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    ["session", "token", "auth", "sid", "csrf", "xsrf", "otp", "password", "passwd", "secret", "jwt"]
+        .iter()
+        .any(|part| name.contains(part))
+}
+
+pub(super) async fn cookies(conn: &Conn<'_>, args: &Value) -> Result<Value> {
+    match args.get("action").and_then(Value::as_str).unwrap_or("list") {
+        "list" => {
+            let value = conn.request("Network.getCookies", json!({})).await?;
+            let cookies = value
+                .pointer("/result/cookies")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let rows: Vec<Value> = cookies
+                .iter()
+                .map(|cookie| {
+                    let name = cookie.get("name").and_then(Value::as_str).unwrap_or("");
+                    let masked = sensitive_cookie(name);
+                    json!({
+                        "name": name,
+                        "value": if masked { json!(MASKED) } else { cookie.get("value").cloned().unwrap_or(Value::Null) },
+                        "domain": cookie.get("domain").cloned().unwrap_or(Value::Null),
+                        "path": cookie.get("path").cloned().unwrap_or(Value::Null),
+                        "httpOnly": cookie.get("httpOnly").cloned().unwrap_or(Value::Null),
+                        "secure": cookie.get("secure").cloned().unwrap_or(Value::Null),
+                        "sameSite": cookie.get("sameSite").cloned().unwrap_or(Value::Null),
+                        "masked": masked,
+                    })
+                })
+                .collect();
+            Ok(json!({"count": rows.len(), "cookies": rows}))
+        }
+        "set" => {
+            let cookies = args
+                .get("cookies")
+                .and_then(Value::as_array)
+                .context("cookies array")?;
+            conn.request("Network.setCookies", json!({"cookies": cookies}))
+                .await?;
+            Ok(json!({"set": cookies.len()}))
+        }
+        "clear" => {
+            if args.get("all").and_then(Value::as_bool) != Some(true) {
+                bail!("clear removes every cookie in the browser; pass {{\"all\": true}} to confirm");
+            }
+            conn.request("Network.clearCookies", json!({})).await?;
+            Ok(json!({"cleared": true}))
+        }
+        other => bail!("unknown cookies action {other} (list/set/clear)"),
+    }
+}
+
+pub(super) async fn pdf(conn: &Conn<'_>, _args: &Value) -> Result<Value> {
+    let value = conn
+        .request("Page.printToPDF", json!({"printBackground": true}))
+        .await?;
+    let data = value
+        .pointer("/result/data")
+        .and_then(Value::as_str)
+        .context("pdf data")?;
+    let bytes = super::base64_decode(data).context("decode pdf")?;
+    let dir = super::config::artifacts_dir().join("pdf");
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{}.pdf", super::now_millis()));
+    std::fs::write(&path, &bytes)?;
+    Ok(json!({"path": path.display().to_string(), "bytes": bytes.len()}))
 }
 
 pub(super) async fn scroll_to(conn: &Conn<'_>, args: &Value) -> Result<Value> {
@@ -1697,6 +1817,9 @@ pub(super) async fn call(
         "click" => click(conn, args).await,
         "type" => type_text(conn, args).await,
         "form_input" => form_input(conn, args).await,
+        "fill_form" => fill_form(conn, args).await,
+        "cookies" => cookies(conn, args).await,
+        "pdf" => pdf(conn, args).await,
         "scroll_to" => scroll_to(conn, args).await,
         "key" => match args.get("key").and_then(Value::as_str) {
             Some(k) => key(conn, k).await,
@@ -1724,6 +1847,15 @@ pub(super) async fn call(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn masks_sensitive_cookie_names() {
+        assert!(sensitive_cookie("connect.sid"));
+        assert!(sensitive_cookie("auth_token"));
+        assert!(sensitive_cookie("csrftoken"));
+        assert!(!sensitive_cookie("theme"));
+        assert!(!sensitive_cookie("locale"));
+    }
 
     #[test]
     fn scrubs_secrets_but_not_images() {

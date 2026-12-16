@@ -1778,6 +1778,13 @@ fn tool_list() -> Vec<Value> {
             json!({"type":"object","properties":{"ref":{"type":"string"},"selector":{"type":"string"},"value":{}},"additionalProperties":false}),
         ),
         tool(
+            "fill_form",
+            "Fill many fields in one call: fields is a list of {ref|selector, value} with the same semantics as form_input (selects, checkboxes, sensitive-field masking). Returns per-field outcomes.",
+            json!({"type":"object","properties":{
+                "fields":{"type":"array","items":{"type":"object","properties":{"ref":{"type":"string"},"selector":{"type":"string"},"value":{}},"required":["value"],"additionalProperties":false}}
+            },"required":["fields"],"additionalProperties":false}),
+        ),
+        tool(
             "scroll_to",
             "Scroll an element into view by ref or selector.",
             json!({"type":"object","properties":{"ref":{"type":"string"},"selector":{"type":"string"}},"additionalProperties":false}),
@@ -1863,6 +1870,20 @@ fn tool_list() -> Vec<Value> {
             "response_body",
             "Read the response body of a request_id from network_requests (text, capped).",
             json!({"type":"object","properties":{"request_id":{"type":"string"}},"required":["request_id"],"additionalProperties":false}),
+        ),
+        tool(
+            "cookies",
+            "Browser cookies: list (values of session-ish names masked), set a list of {name,value,...}, or clear everything (requires {\"all\":true}).",
+            json!({"type":"object","properties":{
+                "action":{"type":"string","enum":["list","set","clear"]},
+                "cookies":{"type":"array","items":{"type":"object"}},
+                "all":{"type":"boolean"}
+            },"additionalProperties":false}),
+        ),
+        tool(
+            "pdf",
+            "Save the current page as a PDF into the artifacts directory; returns the path and byte size (no inline data).",
+            json!({"type":"object","properties":{},"additionalProperties":false}),
         ),
         tool(
             "perf",
@@ -2150,7 +2171,7 @@ mod tests {
             count += 1;
             assert!(TOOL_MAP_MD.contains(&cap[1]), "{} missing from tool map", &cap[1]);
         }
-        assert_eq!(count, 33, "registered tool count changed — update docs and landing");
+        assert_eq!(count, 36, "registered tool count changed — update docs and landing");
     }
 
     #[test]

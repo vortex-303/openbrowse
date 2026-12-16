@@ -27,7 +27,7 @@ A standalone browser engine extracted from Parity: trusted real-browser input + 
 
 ## Capabilities and Constraints
 
-- 33 MCP tools (incl. extension-backend tabs_group/group_info/tabs_ungroup and record_start/record_stop session recordings): tabs/navigation, reading (snapshot with stable refs), interaction, visual/design (screenshot, inspect, design_audit, compare), debugging (console, network, perf, eval), lifecycle + evidence (activity journal, frame recordings).
+- 36 MCP tools (incl. extension-backend tabs_group/group_info/tabs_ungroup, record_start/record_stop session recordings, fill_form/cookies/pdf): tabs/navigation, reading (snapshot with stable refs), interaction (batch form fill), visual/design (screenshot, inspect, design_audit, compare, pdf), debugging (console, network, cookies with session-value masking, perf, eval), lifecycle + evidence (activity journal, frame recordings).
 - Rust binary, MIT license, v0.1.0. Repo is public (pushed 2026-12-15, tag v0.1.0); no npm/brew publication yet. Install on the page: `cargo install --git` one-liner as the lead method + the working git-clone procedure as fallback + agent-skill step (skill bundled at `skills/openbrowse/`, user decision 2026-12-15, superseding the git-clone-only decision of 2026-12-14).
 - GitHub repo URL: `https://github.com/vortex-303/openbrowse` (remote not pushed yet — landing links must not promise stars/issues that cannot exist).
 - Landing page lives at `landing/index.html`, deployed to Cloudflare Pages (`openbrowse.pages.dev`), static single file, no build step (see DEPLOY.md).

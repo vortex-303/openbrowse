@@ -5,7 +5,7 @@ Usage: python3 scripts/smoke.py [path-to-openbrowse-binary]
 
 Serves a tiny local page, speaks MCP over stdio, and checks the dev/design-review
 loop: navigate, snapshot, console, inspect, design_audit, screenshot image block,
-click, eval, compare, close_browser.
+click, eval, fill_form, cookies, pdf, compare, close_browser.
 """
 import functools
 import http.server
@@ -27,6 +27,7 @@ HTML = """<!doctype html><html><head><title>OpenBrowse Smoke</title><style>
 button{background:var(--brand);color:#fff;padding:8px 16px;border-radius:8px}
 </style></head><body><h1>OpenBrowse probe</h1><p id="msg">ready</p>
 <button id="go" onclick="document.getElementById('msg').textContent='clicked';console.log('button was clicked')">Click me</button>
+<form><input id="nm" name="nm"><input id="em" type="email"><select id="sz"><option value="s">S</option><option value="m">M</option></select><input id="ok" type="checkbox"></form>
 <script>console.error('probe-error-boom')</script></body></html>"""
 
 
@@ -35,6 +36,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = HTML.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Set-Cookie", "smoke=1; Path=/")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -101,7 +103,7 @@ def main():
         proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         proc.stdin.flush()
         tools = [t["name"] for t in rpc("tools/list")["result"]["tools"]]
-        check("tools/list", len(tools) == 31, f"{len(tools)} tools")
+        check("tools/list", len(tools) == 36, f"{len(tools)} tools")
 
         result, data = call("navigate", {"url": f"http://127.0.0.1:{port}/"})
         check("navigate", not result.get("isError"), data.get("url", data.get("raw", "")[:80]))
@@ -135,6 +137,28 @@ def main():
 
         result, data = call("read_page")
         check("read_page", "clicked" in data.get("text", ""), data.get("title", ""))
+
+        result, data = call("fill_form", {"fields": [
+            {"selector": "#nm", "value": "Ada"},
+            {"selector": "#em", "value": "ada@example.dev"},
+            {"selector": "#sz", "value": "m"},
+            {"selector": "#ok", "value": True},
+        ]})
+        check("fill_form", data.get("filled") == 4, str(data.get("results"))[:120])
+        result, data = call("eval", {"expression": "document.getElementById('nm').value + '/' + document.getElementById('sz').value + '/' + document.getElementById('ok').checked"})
+        check("fill_form applied", data.get("result") == "Ada/m/true", str(data.get("result")))
+
+        result, data = call("cookies", {})
+        smoke_cookie = next((c for c in data.get("cookies", []) if c.get("name") == "smoke"), None)
+        check("cookies list", smoke_cookie is not None and smoke_cookie.get("value") == "1", f"{data.get('count')} cookies")
+        result, data = call("cookies", {"action": "set", "cookies": [{"name": "extra", "value": "42", "url": f"http://127.0.0.1:{port}/"}]})
+        check("cookies set", data.get("set") == 1, str(data.get("raw", ""))[:80])
+        result, data = call("cookies", {"action": "clear"})
+        check("cookies clear guarded", result.get("isError") is True, str(data.get("raw", ""))[:80])
+
+        result, data = call("pdf", {})
+        pdf_path = Path(data.get("path", ""))
+        check("pdf", pdf_path.is_file() and pdf_path.read_bytes()[:5] == b"%PDF-", data.get("path", ""))
 
         if shot_path:
             result, data = call("compare", {"design": shot_path, "url": f"http://127.0.0.1:{port}/", "full_page": True})
