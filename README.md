@@ -1,5 +1,9 @@
 # OpenBrowse
 
+[![crates.io](https://img.shields.io/crates/v/openbrowse.svg)](https://crates.io/crates/openbrowse)
+[![release](https://img.shields.io/github/v/release/vortex-303/openbrowse)](https://github.com/vortex-303/openbrowse/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A real browser for coding agents, over MCP.** OpenBrowse gives OpenCode (and any MCP client) a real Chrome it can read, click through, screenshot, inspect, design-audit, and pixel-compare — built for **debugging local web apps, visual revisions, and research**.
 
 It is the browser engine from [Parity](../parity) extracted into a standalone Rust binary and MCP server, with a Chrome extension bridge for using your own signed-in browser. Same engine and power for Parity's TUI and for OpenCode.

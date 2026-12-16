@@ -2,7 +2,7 @@
 name: openbrowse
 description: Computer use in a real browser via OpenBrowse MCP — read pages, click, fill forms, screenshot, manage Chrome tabs and tab groups (create, inspect, dissolve), pin agent focus, pixel-compare designs, run web reviews, and pace repeated online actions with ban-avoidance safeguards. Use whenever a task needs a live browser: opening URLs for the user, inspecting or testing pages, dev-server checks, tab/group work, or any repeated action online (follows, likes, messages) that must stay human-scale. Also use when the user mentions openbrowse, "the browser", stray tabs, tab groups, pinning, or computer use. Prefer this skill over shell `open` or raw HTTP for anything the user should see in their browser.
 license: MIT
-version: 0.1.3
+version: 0.1.4
 ---
 
 # OpenBrowse — computer use in a real browser

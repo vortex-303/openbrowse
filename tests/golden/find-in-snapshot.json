@@ -1,0 +1,20 @@
+{
+  "count": 2,
+  "kind": "all",
+  "page_id": null,
+  "query": "ship",
+  "results": [
+    {
+      "bbox": null,
+      "kind": "element",
+      "label": "Ship it",
+      "ref": "s7",
+      "role": "button"
+    },
+    {
+      "bbox": null,
+      "kind": "text",
+      "text": "ships nightly"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --quiet
+      - name: Smoke (headless Chrome)
+        run: |
+          set -euo pipefail
+          command -v google-chrome >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq google-chrome-stable; }
+          cargo build --release --quiet
+          python3 scripts/smoke.py

@@ -2175,6 +2175,28 @@ mod tests {
     }
 
     #[test]
+    fn find_output_shape_is_golden() {
+        let snapshot = json!({"page_id": null, "targets": [
+            {"ref": "s7", "role": "button", "label": "Ship it", "bbox": null},
+            {"ref": "s8", "role": "link", "label": "Docs", "bbox": null}
+        ], "texts": [{"text": "ships nightly", "bbox": null}]});
+        let args = json!({"query": "ship", "kind": "all", "limit": 20});
+        let result = find_in_snapshot(&snapshot, &args).unwrap();
+        let golden_path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/find-in-snapshot.json");
+        if std::env::var("OPENBROWSE_UPDATE_GOLDEN").is_ok() {
+            std::fs::write(golden_path, serde_json::to_string_pretty(&result).unwrap() + "\n").unwrap();
+            return;
+        }
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(golden_path).unwrap()).unwrap();
+        assert_eq!(
+            serde_json::to_string_pretty(&golden).unwrap(),
+            serde_json::to_string_pretty(&result).unwrap(),
+            "find output shape drifted — review, then re-record with OPENBROWSE_UPDATE_GOLDEN=1"
+        );
+    }
+
+    #[test]
     fn journal_target_never_leaks_form_values() {
         let target = BrowserHub::activity_target(&json!({"ref": "s12", "value": "hunter2-secret"})).unwrap();
         assert!(target.contains("s12"));
