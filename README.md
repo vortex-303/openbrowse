@@ -28,7 +28,9 @@ Password, one-time-code, card and `data-openbrowse-secret` values are scrubbed f
 1. Build and install the binary:
 
 ```sh
-git clone <repo-url> openbrowse && cd openbrowse
+cargo install --git https://github.com/vortex-303/openbrowse   # one-liner
+# or, from a clone:
+git clone https://github.com/vortex-303/openbrowse && cd openbrowse
 scripts/install.sh            # builds release, installs ~/.local/bin/openbrowse
 # or: cargo install --path .
 ```

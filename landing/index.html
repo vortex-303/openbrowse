@@ -164,8 +164,9 @@
         <h2 class="sr">Install procedure</h2>
         <div class="stamp-row">
           <button class="stamp" id="copy-all">COPY PROCEDURE</button>
-          <span class="margin-note">step 01 clones shallow; step 02 needs cargo/rust and prints installed ~/.local/bin/openbrowse; step 03 registers the MCP server + /web-review + /web-compare</span>
+          <span class="margin-note">the cargo line replaces steps 01–02 (needs cargo/rust); the git procedure prints installed ~/.local/bin/openbrowse; step 03 registers the MCP server + /web-review + /web-compare</span>
         </div>
+        <div class="step"><span class="n">ALT</span><code id="s0">cargo install --git https://github.com/vortex-303/openbrowse</code><button class="stamp" data-copy="s0">COPY</button></div>
         <div class="step"><span class="n">01</span><code id="s1">git clone --depth 1 https://github.com/vortex-303/openbrowse &amp;&amp; cd openbrowse</code><button class="stamp" data-copy="s1">COPY</button></div>
         <div class="step"><span class="n">02</span><code id="s2">scripts/install.sh</code><button class="stamp" data-copy="s2">COPY</button></div>
         <div class="step"><span class="n">03</span><code id="s3">add packages/opencode-plugin to plugins in ~/.config/opencode/opencode.json</code><button class="stamp" data-copy="s3">COPY</button></div>
