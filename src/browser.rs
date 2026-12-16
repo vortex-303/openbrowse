@@ -1662,10 +1662,10 @@ fn tool_list() -> Vec<Value> {
         ),
         tool(
             "tabs_create",
-            "Open a new Chrome tab and select it.",
+            "Open a new Chrome tab and select it. Agent-opened tabs join the numbered OpenBrowse group automatically (extension backend); pass group:false to opt out.",
             json!({
                 "type":"object",
-                "properties":{"url":{"type":"string"}},
+                "properties":{"url":{"type":"string"},"group":{"type":"boolean"}},
                 "additionalProperties":false
             }),
         ),

@@ -427,6 +427,22 @@ async function handleTool(message) {
         id: tab.id,
         url: tab.url || tab.pendingUrl || params.url || "about:blank",
       };
+      // Agent-opened tabs live in the numbered OpenBrowse group; pass group:false to opt out.
+      if (params.group !== false) {
+        try {
+          const groups = await chrome.tabGroups.query({});
+          const open = groups.find((g) => g.title === "OpenBrowse");
+          if (open) {
+            await chrome.tabs.group({ tabIds: [tab.id], groupId: open.id });
+          } else {
+            await createGroup([tab.id], "OpenBrowse");
+          }
+          result.grouped = true;
+        } catch (error) {
+          result.grouped = false;
+          result.group_error = String(error && error.message || error);
+        }
+      }
       break;
     }
     case "tabs_select": {

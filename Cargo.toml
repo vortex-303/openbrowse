@@ -1,6 +1,6 @@
 [package]
 name = "openbrowse"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "OpenBrowse — a browser engine and MCP server for coding agents: drive real Chrome, inspect pages, compare designs, debug with console/network/perf."
 license = "MIT"

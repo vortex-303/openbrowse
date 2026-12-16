@@ -2,7 +2,7 @@
 name: openbrowse
 description: Computer use in a real browser via OpenBrowse MCP — read pages, click, fill forms, screenshot, manage Chrome tabs and tab groups (create, inspect, dissolve), pin agent focus, pixel-compare designs, run web reviews, and pace repeated online actions with ban-avoidance safeguards. Use whenever a task needs a live browser: opening URLs for the user, inspecting or testing pages, dev-server checks, tab/group work, or any repeated action online (follows, likes, messages) that must stay human-scale. Also use when the user mentions openbrowse, "the browser", stray tabs, tab groups, pinning, or computer use. Prefer this skill over shell `open` or raw HTTP for anything the user should see in their browser.
 license: MIT
-version: 0.1.4
+version: 0.1.5
 ---
 
 # OpenBrowse — computer use in a real browser
@@ -51,8 +51,8 @@ Every failure names a recovery move. Retry budget: **2 attempts per step**, then
 ## Tabs and groups
 
 1. `tabs_context()` before touching tabs. It returns `groups` (number, color, title, tabIds), `selected`, `pinned`/`pinned_group`, and every tab with its `group`. Users organize work into named groups — know where things live before acting.
-2. **Never `open <url>` from the shell to show the user a page.** It drops a tab outside OpenBrowse's view and outside the user's groups. Use `tabs_create({url})` (tracked, selected) or `navigate` on an existing tab.
-3. When a task spawns several related tabs, bundle them: `tabs_group({tab_ids, title, number?, color?})` → returns the group number; report it. Match the user's existing group theme when the task fits one of theirs.
+2. **Never `open <url>` from the shell to show the user a page.** It drops a tab outside OpenBrowse's view and outside the user's groups. Use `tabs_create({url})` (tracked, selected) or `navigate` on an existing tab. Agent-opened tabs join the numbered **OpenBrowse** group automatically; `group:false` opts a specific tab out.
+3. When a task spawns several related tabs that deserve their own identity, bundle them: `tabs_group({tab_ids, title, number?, color?})` → returns the group number; report it. Match the user's existing group theme when the task fits one of theirs.
 4. `group_info({number})` for a group's tabs, color, pinned state, selection. `tabs_ungroup({number})` dissolves a group — refused while it's pinned. Only ungroup groups the agent created; never dissolve the user's groups without asking.
 5. Don't select or close tabs unrelated to the task. `tabs_close` without an id closes the *selected* tab — always pass the id you mean.
 
