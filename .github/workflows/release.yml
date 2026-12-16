@@ -40,7 +40,14 @@ jobs:
           cp README.md LICENSE "dist/$NAME/"
           cp -R extension "dist/$NAME/"
           tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 *.tar.gz > SHA256SUMS.txt)
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.tar.gz
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
           generate_release_notes: true

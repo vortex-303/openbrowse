@@ -27,7 +27,7 @@ A standalone browser engine extracted from Parity: trusted real-browser input + 
 
 ## Capabilities and Constraints
 
-- 28 MCP tools: tabs/navigation, reading (snapshot with stable refs), interaction, visual/design (screenshot, inspect, design_audit, compare), debugging (console, network, perf, eval), lifecycle.
+- 31 MCP tools (incl. extension-backend tabs_group/group_info/tabs_ungroup): tabs/navigation, reading (snapshot with stable refs), interaction, visual/design (screenshot, inspect, design_audit, compare), debugging (console, network, perf, eval), lifecycle.
 - Rust binary, MIT license, v0.1.0. Repo is public (pushed 2026-12-15, tag v0.1.0); no npm/brew publication yet. Install on the page: `cargo install --git` one-liner as the lead method + the working git-clone procedure as fallback + agent-skill step (skill bundled at `skills/openbrowse/`, user decision 2026-12-15, superseding the git-clone-only decision of 2026-12-14).
 - GitHub repo URL: `https://github.com/vortex-303/openbrowse` (remote not pushed yet — landing links must not promise stars/issues that cannot exist).
 - Landing page lives at `landing/index.html`, deployed to Cloudflare Pages (`openbrowse.pages.dev`), static single file, no build step (see DEPLOY.md).
@@ -42,7 +42,7 @@ A standalone browser engine extracted from Parity: trusted real-browser input + 
 
 ## Evidence on Hand
 
-- `README.md`: quick start, 28-tool table, backend diagram, overlay description.
+- `README.md`: quick start, 31-tool table, backend diagram, overlay description.
 - `STATUS.md`: build state, verified smoke tests (17/17 cargo, 16/16 smoke), distribution checklist.
 - `DEPLOY.md`: live URL, deploy command, wrangler caveats.
 - Live site: https://openbrowse.pages.dev (previous minimal version, being redesigned).
