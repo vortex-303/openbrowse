@@ -54,7 +54,8 @@ Every failure names a recovery move. Retry budget: **2 attempts per step**, then
 2. **Never `open <url>` from the shell to show the user a page.** It drops a tab outside OpenBrowse's view and outside the user's groups. Use `tabs_create({url})` (tracked, selected) or `navigate` on an existing tab. Agent-opened tabs join the numbered **OpenBrowse** group automatically; `group_number: N` puts the tab in the user's group #N instead; `group:false` opts a specific tab out.
 3. When a task spawns several related tabs that deserve their own identity, bundle them: `tabs_group({tab_ids, title, number?, color?})` → returns the group number; report it. Match the user's existing group theme when the task fits one of theirs.
 4. `group_info({number})` for a group's tabs, color, pinned state, selection. `tabs_ungroup({number})` dissolves a group — refused while it's pinned. Only ungroup groups the agent created; never dissolve the user's groups without asking.
-5. Don't select or close tabs unrelated to the task. `tabs_close` without an id closes the *selected* tab — always pass the id you mean.
+5. **Group management is yours**: organize tabs into groups proactively when a task warrants it, and honor the user's group requests exactly (they name the group, you place the tab — `group_number` at create time; regroup or bundle after the fact when their instruction arrives mid-task).
+6. Don't select or close tabs unrelated to the task. `tabs_close` without an id closes the *selected* tab — always pass the id you mean.
 
 ## Pinning (focus discipline)
 
