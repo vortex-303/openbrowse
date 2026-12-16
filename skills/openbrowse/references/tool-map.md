@@ -3,7 +3,7 @@
 Generated from the binary's tool registrations — do not edit by hand.
 
 - `tabs_context` — List open Chrome tabs and the selected tab (with the pinned tab, if any).
-- `tabs_create` — Open a new Chrome tab and select it. Agent-opened tabs join the numbered OpenBrowse group automatically (extension backend); pass group:false to opt out.
+- `tabs_create` — Open a new Chrome tab and select it. Agent-opened tabs join the numbered OpenBrowse group automatically (extension backend); group_number joins (or creates) that numbered group instead; group:false opts out.
 - `tabs_select` — Select an open Chrome tab by id or id prefix.
 - `tabs_close` — Close a Chrome tab by id, or the selected tab.
 - `tabs_pin` — Bind the agent's focus to a numbered group (extension backend): `group` picks it, omitted pins the selected tab's group (creating one if needed). Selecting outside the group is refused; re-pinning switches focus. On CDP without `group`, binds the selected tab.

@@ -427,18 +427,27 @@ async function handleTool(message) {
         id: tab.id,
         url: tab.url || tab.pendingUrl || params.url || "about:blank",
       };
-      // Agent-opened tabs live in the numbered OpenBrowse group; pass group:false to opt out.
+      // Agent-opened tabs live in the numbered OpenBrowse group; group_number joins
+      // (or creates) that numbered group instead; group:false opts out entirely.
       if (params.group !== false) {
         try {
-          const groups = await chrome.tabGroups.query({});
-          // Groups are titled "#N OpenBrowse" by the registry — match the suffix, not the bare name.
-          const open = groups.find((g) => g.title === "OpenBrowse" || g.title.endsWith(" OpenBrowse"));
-          if (open) {
-            await chrome.tabs.group({ tabIds: [tab.id], groupId: open.id });
+          const wanted = Number(params.group_number);
+          if (Number.isFinite(wanted) && wanted >= 1) {
+            const existing = await groupByNumber(wanted);
+            result.grouped = existing !== null
+              ? (await chrome.tabs.group({ tabIds: [tab.id], groupId: existing }), wanted)
+              : (await createGroup([tab.id], undefined, wanted)).number;
           } else {
-            await createGroup([tab.id], "OpenBrowse");
+            const groups = await chrome.tabGroups.query({});
+            // Groups are titled "#N OpenBrowse" by the registry — match the suffix, not the bare name.
+            const open = groups.find((g) => g.title === "OpenBrowse" || g.title.endsWith(" OpenBrowse"));
+            if (open) {
+              await chrome.tabs.group({ tabIds: [tab.id], groupId: open.id });
+            } else {
+              await createGroup([tab.id], "OpenBrowse");
+            }
+            result.grouped = true;
           }
-          result.grouped = true;
         } catch (error) {
           result.grouped = false;
           result.group_error = String(error && error.message || error);
