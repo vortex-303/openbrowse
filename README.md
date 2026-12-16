@@ -35,7 +35,13 @@ scripts/install.sh            # builds release, installs ~/.local/bin/openbrowse
 # or: cargo install --path .
 ```
 
-2. Install the **OpenCode plugin** (recommended): add the plugin to `~/.config/opencode/opencode.json`:
+2. (Optional) Install the **agent skill** so the agent knows how to drive the browser safely:
+
+```sh
+mkdir -p ~/.config/opencode/skills && cp -R skills/openbrowse ~/.config/opencode/skills/
+```
+
+3. Install the **OpenCode plugin** (recommended): add the plugin to `~/.config/opencode/opencode.json`:
 
 ```jsonc
 {

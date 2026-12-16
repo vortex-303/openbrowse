@@ -164,12 +164,13 @@
         <h2 class="sr">Install procedure</h2>
         <div class="stamp-row">
           <button class="stamp" id="copy-all">COPY PROCEDURE</button>
-          <span class="margin-note">the cargo line replaces steps 01–02 (needs cargo/rust); the git procedure prints installed ~/.local/bin/openbrowse; step 03 registers the MCP server + /web-review + /web-compare</span>
+          <span class="margin-note">the cargo line replaces steps 01–02 (needs cargo/rust); the git procedure prints installed ~/.local/bin/openbrowse; step 03 registers the MCP server + /web-review + /web-compare; step 04 installs the agent skill (clone only)</span>
         </div>
         <div class="step"><span class="n">ALT</span><code id="s0">cargo install --git https://github.com/vortex-303/openbrowse</code><button class="stamp" data-copy="s0">COPY</button></div>
         <div class="step"><span class="n">01</span><code id="s1">git clone --depth 1 https://github.com/vortex-303/openbrowse &amp;&amp; cd openbrowse</code><button class="stamp" data-copy="s1">COPY</button></div>
         <div class="step"><span class="n">02</span><code id="s2">scripts/install.sh</code><button class="stamp" data-copy="s2">COPY</button></div>
         <div class="step"><span class="n">03</span><code id="s3">add packages/opencode-plugin to plugins in ~/.config/opencode/opencode.json</code><button class="stamp" data-copy="s3">COPY</button></div>
+        <div class="step"><span class="n">04</span><code id="s4">mkdir -p ~/.config/opencode/skills &amp;&amp; cp -R skills/openbrowse ~/.config/opencode/skills/</code><button class="stamp" data-copy="s4">COPY</button></div>
         <span id="copy-live" class="sr" aria-live="polite"></span>
       </div>
     </div>
@@ -366,7 +367,7 @@
       .catch(() => { flash(b, "SELECT + ⌘C"); say("Clipboard blocked — select the command and copy manually"); });
   };
   document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => write($(b.dataset.copy).textContent, b, "COPIED")));
-  $("copy-all").addEventListener("click", () => write(["s1", "s2", "s3"].map(i => $(i).textContent).join("\n"), $("copy-all"), "COPIED ✓"));
+  $("copy-all").addEventListener("click", () => write(["s1", "s2", "s3", "s4"].map(i => $(i).textContent).join("\n"), $("copy-all"), "COPIED ✓"));
 })();
 </script>
 </body>
