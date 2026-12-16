@@ -14,10 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          # macos-14's arm64 config is not supported for this repo (jobs die at
+          # scheduling: "configuration 'macos-14-arm64-us-default' is not
+          # supported"); macos-13 x64 never gets a runner. macos-latest works.
+          - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-13
-            target: x86_64-apple-darwin
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
           - os: ubuntu-24.04-arm
