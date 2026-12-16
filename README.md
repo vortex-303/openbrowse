@@ -36,6 +36,8 @@ scripts/install.sh            # builds release, installs ~/.local/bin/openbrowse
 # or: cargo install --path .
 ```
 
+Prebuilt binaries (macOS arm64, Linux x86_64/arm64 + `SHA256SUMS.txt`) ship with every tagged release.
+
 2. (Optional) Install the **agent skill** so the agent knows how to drive the browser safely:
 
 ```sh

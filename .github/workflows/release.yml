@@ -41,6 +41,23 @@ jobs:
           cp README.md LICENSE "dist/$NAME/"
           cp -R extension "dist/$NAME/"
           tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      # One merged checksum file: per-job SHA256SUMS.txt uploads used to
+      # clobber each other, leaving a single line in the release.
       - name: Checksums
         shell: bash
         run: |

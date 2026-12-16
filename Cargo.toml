@@ -31,3 +31,9 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["c
 [profile.release]
 strip = true
 lto = "thin"
+
+# Prebuilt-binary resolution for cargo-binstall; active once the crate is on
+# crates.io (asset names must match the release workflow's packaging).
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/openbrowse-v{ version }-{ target }.tar.gz"
+pkg-fmt = "tgz"
