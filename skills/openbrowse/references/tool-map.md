@@ -32,4 +32,6 @@ Generated from the binary's tool registrations — do not edit by hand.
 - `network_requests` — Read page network requests: method, URL, status, type, duration, size, failures. only_errors shows HTTP >= 400 and failed requests. Use response_body for a request's body.
 - `response_body` — Read the response body of a request_id from network_requests (text, capped).
 - `perf` — Page performance: TTFB, DOMContentLoaded, load, FCP, LCP, CLS, resources and transfer size, slow resources, DOM nodes, JS heap.
+- `record_start` — Start recording the page as timestamped jpeg frames (both backends); frames stream into an artifacts directory while the agent keeps working. Returns the directory immediately.
+- `record_stop` — Stop the active recording; returns the frames directory, frame count and whether it auto-stopped at the frame cap.
 - `close_browser` — Close the OpenBrowse-managed Chrome browser (with the extension: detach from your Chrome tabs).

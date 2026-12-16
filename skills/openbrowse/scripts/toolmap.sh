@@ -2,8 +2,9 @@
 # Print every tool registered in the OpenBrowse repo (name <TAB> description).
 # Use after repo changes to diff against the skill and keep it fresh.
 # Usage: bash toolmap.sh [repo-path] [out-file]
-#   repo-path: default = the repo this skill ships in (../.. relative to this
-#              script), falling back to ~/openbrowse when installed standalone.
+#   repo-path: default = the repo this skill ships in (../../.. relative to
+#              this script: scripts -> openbrowse -> skills -> repo), falling
+#              back to ~/openbrowse when installed standalone.
 #   out-file:  when given, writes references/tool-map.md (with header) instead
 #              of printing to stdout.
 set -euo pipefail
@@ -11,8 +12,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${1:-}"
 OUT="${2:-}"
 if [ -z "$REPO" ]; then
-  if [ -f "$HERE/../../src/browser.rs" ]; then
-    REPO="$(cd "$HERE/../.." && pwd)"
+  if [ -f "$HERE/../../../src/browser.rs" ]; then
+    REPO="$(cd "$HERE/../../.." && pwd)"
   else
     REPO="$HOME/openbrowse"
   fi

@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Mutex, mpsc, oneshot};
@@ -889,6 +889,15 @@ fn browser_config_dir() -> PathBuf {
     config::config_dir()
 }
 
+/// Recording caps: keep the artifacts root bounded without a cleanup daemon.
+const MAX_RECORD_FRAMES: usize = 900;
+const MAX_RECORDED_SESSIONS: usize = 8;
+
+struct Recording {
+    stop: Arc<AtomicBool>,
+    handle: tokio::task::JoinHandle<Value>,
+}
+
 struct BrowserHub {
     cdp: Browser,
     extension: ExtensionBrowser,
@@ -901,6 +910,8 @@ struct BrowserHub {
     pin_group: Option<u64>,
     /// Cached group_info of the pinned group (title/color for the overlay and messages).
     pin_info: Option<Value>,
+    /// Active session recording (record_start/record_stop).
+    record: Option<Recording>,
 }
 
 impl BrowserHub {
@@ -914,6 +925,7 @@ impl BrowserHub {
             pin: None,
             pin_group: None,
             pin_info: None,
+            record: None,
         }
     }
 
@@ -1138,7 +1150,7 @@ impl BrowserHub {
                     bail!("refusing to close the pinned tab {id}; tabs_unpin first");
                 }
             }
-            "tabs_pin" | "tabs_unpin" | "tabs_context" | "close_browser" => {}
+            "tabs_pin" | "tabs_unpin" | "tabs_context" | "close_browser" | "record_start" | "record_stop" => {}
             _ => {
                 if backend == "cdp" {
                     let selected = self
@@ -1162,12 +1174,29 @@ impl BrowserHub {
     async fn call(&mut self, name: &str, args: &Value) -> Result<Value> {
         let started = std::time::Instant::now();
         let outcome = self.call_tool(name, args).await;
-        self.log_activity(name, started.elapsed().as_millis() as u64, &outcome);
+        self.log_activity(name, args, started.elapsed().as_millis() as u64, &outcome);
         outcome
     }
 
-    fn log_activity(&self, name: &str, ms: u64, outcome: &Result<Value>) {
-        let dir = self.config_dir.join("browser");
+    /// Journal-safe target summary: whitelisted keys only. Never includes form
+    /// values, typed text or expressions — those can carry credentials.
+    fn activity_target(args: &Value) -> Option<String> {
+        for key in ["url", "ref", "path", "tab_id", "key", "number", "group"] {
+            if let Some(text) = args.get(key).and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_string)
+                    .or_else(|| value.as_i64().map(|n| n.to_string()))
+                    .or_else(|| value.as_u64().map(|n| n.to_string()))
+            }) {
+                return Some(format!("{key}={}", text.chars().take(120).collect::<String>()));
+            }
+        }
+        None
+    }
+
+    fn log_activity(&self, name: &str, args: &Value, ms: u64, outcome: &Result<Value>) {
+        let dir = crate::config::artifacts_dir();
         if std::fs::create_dir_all(&dir).is_err() {
             return;
         }
@@ -1177,6 +1206,9 @@ impl BrowserHub {
             "ok": outcome.is_ok(),
             "ms": ms,
         });
+        if let Some(target) = Self::activity_target(args) {
+            event["target"] = json!(target);
+        }
         if let Some(object) = event.as_object_mut() {
             match outcome {
                 Ok(value) => {
@@ -1240,6 +1272,17 @@ impl BrowserHub {
                 self.pin_tab(backend, args).await?
             } else {
                 self.unpin_tab().await?
+            };
+            if let Some(object) = value.as_object_mut() {
+                object.insert("backend".into(), json!(backend));
+            }
+            return Ok(value);
+        }
+        if matches!(name, "record_start" | "record_stop") {
+            let mut value = if name == "record_start" {
+                self.record_start(args, backend).await?
+            } else {
+                self.record_stop().await?
             };
             if let Some(object) = value.as_object_mut() {
                 object.insert("backend".into(), json!(backend));
@@ -1317,6 +1360,167 @@ impl BrowserHub {
         }
         Ok(value)
     }
+
+    async fn record_start(&mut self, args: &Value, backend: &str) -> Result<Value> {
+        if self.record.is_some() {
+            bail!("already recording; call record_stop first");
+        }
+        let interval = args
+            .get("interval_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(700)
+            .clamp(250, 5_000);
+        let root = crate::config::artifacts_dir();
+        prune_record_dirs(&root);
+        let dir = root.join(format!("record-{}", now_millis()));
+        std::fs::create_dir_all(&dir)?;
+        let source = if backend == "extension" {
+            RecordSource::Extension
+        } else {
+            self.cdp.ensure_started().await?;
+            RecordSource::Cdp {
+                port: self.cdp.port,
+                tab: self.cdp.selected.as_ref().map(|(id, _, _)| id.clone()),
+            }
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let handle = tokio::spawn(record_frames(dir.clone(), interval, stop.clone(), source));
+        self.record = Some(Recording { stop, handle });
+        Ok(json!({
+            "recording": dir.display().to_string(),
+            "index": dir.join("index.jsonl").display().to_string(),
+            "interval_ms": interval,
+            "max_frames": MAX_RECORD_FRAMES,
+            "note": "jpeg frames stream into the directory while the agent keeps working; record_stop returns the summary",
+        }))
+    }
+
+    async fn record_stop(&mut self) -> Result<Value> {
+        let Some(recording) = self.record.take() else {
+            bail!("not recording; call record_start first");
+        };
+        recording.stop.store(true, Ordering::Relaxed);
+        let summary = tokio::time::timeout(Duration::from_secs(15), recording.handle)
+            .await
+            .context("recording did not stop within 15s")?
+            .context("recording task failed")?;
+        Ok(summary)
+    }
+}
+
+enum RecordSource {
+    Extension,
+    Cdp { port: u16, tab: Option<String> },
+}
+
+fn frame_params() -> Value {
+    json!({"format": "jpeg", "quality": 55, "fromSurface": true})
+}
+
+/// Keep the artifacts root bounded: only the newest MAX_RECORDED_SESSIONS record-* dirs survive.
+fn prune_record_dirs(root: &Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    let mut records: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_dir()
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("record-"))
+        })
+        .collect();
+    records.sort();
+    for old in records.iter().take(records.len().saturating_sub(MAX_RECORDED_SESSIONS)) {
+        let _ = std::fs::remove_dir_all(old);
+    }
+}
+
+/// Dedicated CDP client for the recorded tab; falls back to the first page target.
+async fn cdp_frame_client(port: u16, tab: Option<&str>) -> Result<CdpClient> {
+    let list: Value = reqwest::get(format!("http://127.0.0.1:{port}/json/list"))
+        .await?
+        .json()
+        .await
+        .context("list Chrome targets")?;
+    let items = list.as_array().context("Chrome target list")?;
+    let is_page = |item: &Value| item.get("type").and_then(Value::as_str) == Some("page");
+    let wanted = items
+        .iter()
+        .find(|item| {
+            is_page(item)
+                && tab.is_some_and(|tab| {
+                    item.get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| id == tab || id.starts_with(tab))
+                })
+        })
+        .or_else(|| items.iter().find(|item| is_page(item)));
+    let ws = wanted
+        .and_then(|item| item.get("webSocketDebuggerUrl").and_then(Value::as_str))
+        .context("no page target to record")?;
+    Ok(CdpClient::connect(ws).await?)
+}
+
+/// The recording task: one jpeg frame per tick until stopped, the frame cap is
+/// hit, or captures fail. Frames + timestamps land in index.jsonl for seeking.
+async fn record_frames(
+    dir: PathBuf,
+    interval_ms: u64,
+    stop: Arc<AtomicBool>,
+    source: RecordSource,
+) -> Value {
+    use std::io::Write;
+    let mut client: Option<CdpClient> = None;
+    if let RecordSource::Cdp { port, tab } = &source {
+        match cdp_frame_client(*port, tab.as_deref()).await {
+            Ok(fresh) => client = Some(fresh),
+            Err(error) => {
+                return json!({"dir": dir.display().to_string(), "frames": 0, "error": format!("{error:#}")})
+            }
+        }
+    }
+    let ext = ExtensionBrowser::new();
+    let mut index = std::fs::File::create(dir.join("index.jsonl")).ok();
+    let mut frames = 0usize;
+    let mut auto = false;
+    while !stop.load(Ordering::Relaxed) && frames < MAX_RECORD_FRAMES {
+        let shot = match &source {
+            RecordSource::Extension => ext
+                .request("Page.captureScreenshot", frame_params())
+                .await
+                .ok(),
+            RecordSource::Cdp { .. } => match client.as_ref() {
+                Some(cdp) => cdp.request("Page.captureScreenshot", frame_params()).await.ok(),
+                None => None,
+            },
+        };
+        let data = shot
+            .as_ref()
+            .and_then(|value| value.pointer("/result/data"))
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        if let Some(data) = data
+            && let Ok(bytes) = base64_decode(&data)
+        {
+            frames += 1;
+            let name = format!("{frames:05}.jpg");
+            if std::fs::write(dir.join(&name), &bytes).is_ok()
+                && let Some(file) = index.as_mut()
+            {
+                let _ = writeln!(file, "{}", json!({"frame": name, "ts": now_millis()}));
+            }
+        }
+        if stop.load(Ordering::Relaxed) || frames >= MAX_RECORD_FRAMES {
+            auto = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(interval_ms)).await;
+    }
+    json!({"dir": dir.display().to_string(), "frames": frames, "auto_stopped": auto})
 }
 
 fn strip_image_payload(value: &mut Value) {
@@ -1666,6 +1870,16 @@ fn tool_list() -> Vec<Value> {
             json!({"type":"object","properties":{},"additionalProperties":false}),
         ),
         tool(
+            "record_start",
+            "Start recording the page as timestamped jpeg frames (both backends); frames stream into an artifacts directory while the agent keeps working. Returns the directory immediately.",
+            json!({"type":"object","properties":{"interval_ms":{"type":"integer","minimum":250,"maximum":5000}},"additionalProperties":false}),
+        ),
+        tool(
+            "record_stop",
+            "Stop the active recording; returns the frames directory, frame count and whether it auto-stopped at the frame cap.",
+            json!({"type":"object","properties":{},"additionalProperties":false}),
+        ),
+        tool(
             "close_browser",
             "Close the OpenBrowse-managed Chrome browser (with the extension: detach from your Chrome tabs).",
             json!({"type":"object","properties":{},"additionalProperties":false}),
@@ -1936,7 +2150,50 @@ mod tests {
             count += 1;
             assert!(TOOL_MAP_MD.contains(&cap[1]), "{} missing from tool map", &cap[1]);
         }
-        assert_eq!(count, 31, "registered tool count changed — update docs and landing");
+        assert_eq!(count, 33, "registered tool count changed — update docs and landing");
+    }
+
+    #[test]
+    fn journal_target_never_leaks_form_values() {
+        let target = BrowserHub::activity_target(&json!({"ref": "s12", "value": "hunter2-secret"})).unwrap();
+        assert!(target.contains("s12"));
+        assert!(!target.contains("hunter2"));
+        assert_eq!(
+            BrowserHub::activity_target(&json!({"url": "https://x.dev/a"})).unwrap(),
+            "url=https://x.dev/a"
+        );
+        assert_eq!(
+            BrowserHub::activity_target(&json!({"key": "Enter"})).unwrap(),
+            "key=Enter"
+        );
+        assert!(BrowserHub::activity_target(&json!({"expression": "document.cookie"})).is_none());
+        assert!(BrowserHub::activity_target(&json!({"text": "otp 123456"})).is_none());
+    }
+
+    #[test]
+    fn tools_list_stays_within_token_budget() {
+        let rendered = serde_json::to_string(&tool_list()).unwrap();
+        assert!(rendered.len() < 16_000, "tools/list payload grew to {} bytes", rendered.len());
+    }
+
+    #[test]
+    fn prunes_old_recordings_but_keeps_artifacts() {
+        let root = std::env::temp_dir().join(format!("openbrowse-prune-{}", now_millis()));
+        std::fs::create_dir_all(root.join("screenshots")).unwrap();
+        for i in 1..=10 {
+            std::fs::create_dir_all(root.join(format!("record-{i:04}"))).unwrap();
+        }
+        prune_record_dirs(&root);
+        let left: Vec<String> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with("record-"))
+            .collect();
+        assert_eq!(left.len(), MAX_RECORDED_SESSIONS);
+        assert!(left.contains(&"record-0010".to_string()));
+        assert!(!left.contains(&"record-0001".to_string()));
+        assert!(root.join("screenshots").is_dir());
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

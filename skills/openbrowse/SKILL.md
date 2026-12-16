@@ -2,7 +2,7 @@
 name: openbrowse
 description: Computer use in a real browser via OpenBrowse MCP — read pages, click, fill forms, screenshot, manage Chrome tabs and tab groups (create, inspect, dissolve), pin agent focus, pixel-compare designs, run web reviews, and pace repeated online actions with ban-avoidance safeguards. Use whenever a task needs a live browser: opening URLs for the user, inspecting or testing pages, dev-server checks, tab/group work, or any repeated action online (follows, likes, messages) that must stay human-scale. Also use when the user mentions openbrowse, "the browser", stray tabs, tab groups, pinning, or computer use. Prefer this skill over shell `open` or raw HTTP for anything the user should see in their browser.
 license: MIT
-version: 0.1.1
+version: 0.1.2
 ---
 
 # OpenBrowse — computer use in a real browser
@@ -95,3 +95,4 @@ Platforms ban burst patterns. The point is to behave like a person, because that
 - A page the user should see: `tabs_context` shows it, `read_page` returns real content, and **one screenshot is saved and its path cited in the reply**.
 - A form submitted / button clicked: re-snapshot or `read_page` to confirm state changed.
 - Tabs grouped/pinned: `tabs_context` reflects the group and `pinned_group`.
+- Footage when a claim needs it: `record_start` streams timestamped jpeg frames into an artifacts dir; `record_stop` returns the count and path — cite both. Every call also lands in `<artifacts>/activity.jsonl` (tool, target, ok, ms) as the audit trail.

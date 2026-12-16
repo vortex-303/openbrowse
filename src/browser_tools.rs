@@ -690,10 +690,10 @@ pub(super) async fn capture(
     Ok((data, format, meta))
 }
 
-pub(super) async fn screenshot(conn: &Conn<'_>, ctx: &Ctx<'_>, args: &Value) -> Result<Value> {
+pub(super) async fn screenshot(conn: &Conn<'_>, _ctx: &Ctx<'_>, args: &Value) -> Result<Value> {
     let (data, mime, meta) = capture(conn, args).await?;
     let bytes = super::base64_decode(&data).context("decode screenshot")?;
-    let dir = ctx.config_dir.join("browser").join("screenshots");
+    let dir = super::config::artifacts_dir().join("screenshots");
     std::fs::create_dir_all(&dir)?;
     let ext = if mime == "image/jpeg" { "jpg" } else { "png" };
     let path = dir.join(format!("{}.{ext}", super::now_millis()));
@@ -1515,7 +1515,7 @@ fn base64_encode(bytes: &[u8]) -> String {
 }
 
 /// Compare the current page (or `url`) with a design image file or another URL, at the same viewport.
-pub(super) async fn compare(conn: &Conn<'_>, ctx: &Ctx<'_>, args: &Value) -> Result<Value> {
+pub(super) async fn compare(conn: &Conn<'_>, _ctx: &Ctx<'_>, args: &Value) -> Result<Value> {
     let design = args
         .get("design")
         .and_then(Value::as_str)
@@ -1613,9 +1613,7 @@ pub(super) async fn compare(conn: &Conn<'_>, ctx: &Ctx<'_>, args: &Value) -> Res
     let current = fit_width(current, reference.width());
     let d = diff_images(&reference, &current, threshold);
 
-    let dir = ctx
-        .config_dir
-        .join("browser")
+    let dir = super::config::artifacts_dir()
         .join("compare")
         .join(super::now_millis().to_string());
     std::fs::create_dir_all(&dir)?;

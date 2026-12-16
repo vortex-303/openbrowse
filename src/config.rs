@@ -37,3 +37,11 @@ pub fn config_dir() -> PathBuf {
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".openbrowse")))
         .unwrap_or_else(|| PathBuf::from(".openbrowse"))
 }
+
+/// `OPENBROWSE_OUTPUT_DIR` → `PARITY_OUTPUT_DIR` → `<config>/browser`.
+/// Every agent artifact (screenshots, comparisons, recordings, activity journal) lives here.
+pub fn artifacts_dir() -> PathBuf {
+    var("OUTPUT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| config_dir().join("browser"))
+}
