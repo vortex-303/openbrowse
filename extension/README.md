@@ -44,6 +44,15 @@ So the extension backend and the isolated CDP backend behave the same, including
 
 While attached, Chrome shows its “OpenBrowse Browser Bridge started debugging this browser” bar. Attach is lazy and the debugger detaches after 10 minutes without use, or on `close_browser`. DevTools can stay open at the same time. Cancelling from the bar detaches; OpenBrowse re-attaches on its next browser tool.
 
+## Pin presentation
+
+While a tab is pinned the extension marks itself in Chrome's UI: a violet "PIN" badge and a
+"pinned to tab N" title on the toolbar icon, and the pinned tab sits in a purple group titled
+"🤖 agent" (always on; unpinning dissolves it). Chrome's tab strip and its
+"started debugging" infobar are Chrome-owned surfaces — no extension or CDP API recolors them —
+so the group, the badge and the in-page overlay are the closest available marks.
+Reload the unpacked extension in `chrome://extensions` after pulling changes.
+
 ## Current limits
 
 - Chrome/Chromium-family only.

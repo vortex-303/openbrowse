@@ -12,7 +12,7 @@ export type OpenBrowseOptions = {
   backend?: "auto" | "extension" | "cdp"
   /** How screenshots reach the model: auto/native (MCP image blocks), ocr (helper), or off (path only). */
   imageEngine?: "auto" | "native" | "ocr" | "off"
-  /** Expose the 26 browser tools through Code Mode (default true). */
+  /** Expose the 28 browser tools through Code Mode (default true). */
   codemode?: boolean
 }
 

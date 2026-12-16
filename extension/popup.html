@@ -9,6 +9,7 @@
     .ok { color: #147a3a; }
     .bad { color: #a32020; }
     button { margin-top: 8px; padding: 5px 9px; }
+    button.pinned { background: #ff7a1a; border-color: #ff7a1a; color: #fff; font-weight: 600; }
     code { background: #f2f2f2; padding: 1px 3px; }
   </style>
 </head>
@@ -17,6 +18,8 @@
   <div class="row">Status: <span id="status">checking…</span></div>
   <div class="row">Browser: <span id="browser">—</span></div>
   <div class="row">Selected tab: <span id="tab">—</span></div>
+  <div class="row">Agent pin: <span id="pin">—</span></div>
+  <button id="pin-toggle">Pin this tab to the agent</button>
   <button id="reconnect">Reconnect</button>
   <p style="color:#555">OpenBrowse uses your existing Chrome profile. Grant site access in OpenBrowse before interacting with sensitive pages.</p>
   <script src="src/popup.js"></script>

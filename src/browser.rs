@@ -192,6 +192,8 @@ struct Browser {
     port: u16,
     page: Option<CdpClient>,
     selected: Option<(String, String, String)>,
+    /// Tab id the agent is bound to; selection keeps its overlay in the pinned state.
+    pinned: Option<String>,
 }
 
 impl Browser {
@@ -203,6 +205,7 @@ impl Browser {
             port: 0,
             page: None,
             selected: None,
+            pinned: None,
         }
     }
 
@@ -296,6 +299,13 @@ impl Browser {
             .unwrap_or_default())
     }
 
+    /// True when this tab id is the pinned one; ids match by prefix, like tabs_select.
+    fn is_pinned(&self, id: &str) -> bool {
+        self.pinned
+            .as_deref()
+            .is_some_and(|pin| id == pin || id.starts_with(pin))
+    }
+
     async fn create_tab(&mut self, url: &str) -> Result<Value> {
         self.ensure_started().await?;
         let endpoint = format!(
@@ -336,7 +346,18 @@ impl Browser {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
+        if let Some(old) = self.page.as_ref() {
+            tools::overlay(&tools::Conn::Ws(old), "hide()").await;
+        }
         self.page = Some(CdpClient::connect(ws).await?);
+        let pinned = self.pinned.as_deref() == Some(id.as_str());
+        if let Some(page) = self.page.as_ref() {
+            tools::overlay(
+                &tools::Conn::Ws(page),
+                if pinned { "pin()" } else { "markFocus()" },
+            )
+            .await;
+        }
         self.selected = Some((id, title, url));
         Ok(())
     }
@@ -409,6 +430,7 @@ impl Browser {
     async fn close(&mut self) -> Result<Value> {
         self.page = None;
         self.selected = None;
+        self.pinned = None;
         self.port = 0;
         if let Some(mut child) = self.chrome.take() {
             let _ = child.kill().await;
@@ -538,6 +560,7 @@ fn base64_decode(value: &str) -> Result<Vec<u8>> {
 struct ExtensionBrowser {
     config_dir: PathBuf,
     next: AtomicU64,
+    last_tab: Option<i64>,
 }
 
 impl ExtensionBrowser {
@@ -545,7 +568,31 @@ impl ExtensionBrowser {
         Self {
             config_dir: config::config_dir(),
             next: AtomicU64::new(1),
+            last_tab: None,
         }
+    }
+
+    /// The toolbar popup and the agent tools share one pin, stored in the extension.
+    async fn pin_get(&self) -> Result<Option<u64>> {
+        let value = self.request("pin_get", json!({})).await?;
+        Ok(value
+            .get("pinned")
+            .and_then(|pinned| pinned.get("number"))
+            .and_then(Value::as_u64))
+    }
+
+    async fn pin_store(&mut self, params: Value) -> Result<()> {
+        self.request("pin_set", params).await?;
+        Ok(())
+    }
+
+    async fn group_info(&self, number: u64) -> Result<Value> {
+        self.request("group_info", json!({"number": number})).await
+    }
+
+    async fn pin_drop(&mut self) -> Result<()> {
+        self.request("pin_clear", json!({})).await?;
+        Ok(())
     }
 
     async fn status(&self) -> Value {
@@ -637,17 +684,31 @@ impl ExtensionBrowser {
     /// the selected tab and runs the shared CDP implementation (`browser_tools.rs`).
     async fn call(&mut self, name: &str, args: &Value) -> Result<Value> {
         match name {
-            "tabs_context" | "tabs_create" | "tabs_select" | "tabs_close" | "navigate"
-            | "close_browser" => self.request(name, args.clone()).await,
+            "tabs_context" | "tabs_create" | "tabs_select" | "tabs_close" | "close_browser" => {
+                self.request(name, args.clone()).await
+            }
+            "navigate" => self.request("navigate", args.clone()).await,
             _ => {
                 let attached = self
-                    .request("cdp_attach", json!({}))
+                    .request("cdp_attach", json!({"tabId": Value::Null}))
                     .await
                     .map_err(extension_hint)?;
                 let tab = attached
                     .get("tabId")
                     .and_then(Value::as_i64)
                     .context("the extension did not report the attached tab")?;
+                if let Some(prev) = self.last_tab.filter(|prev| *prev != tab) {
+                    // The agent moved to another tab: drop the focus glow on the old one (best effort).
+                    let js = "(()=>{try{if(window.__openbrowseOverlay)window.__openbrowseOverlay.hide();}catch(e){}return 0})()";
+                    let _ = self
+                        .request(
+                            "cdp_send",
+                            json!({"tabId": prev, "method": "Runtime.evaluate",
+                                "params": {"expression": js, "returnByValue": true}}),
+                        )
+                        .await;
+                }
+                self.last_tab = Some(tab);
                 let ctx = tools::Ctx {
                     config_dir: &self.config_dir,
                 };
@@ -792,6 +853,12 @@ struct BrowserHub {
     mode: BackendMode,
     ocr: crate::ocr::OcrConfig,
     config_dir: PathBuf,
+    /// Tab id the agent is bound to on the CDP backend (tabs_pin).
+    pin: Option<String>,
+    /// Numbered group the agent focuses on on the extension backend (tabs_pin).
+    pin_group: Option<u64>,
+    /// Cached group_info of the pinned group (title/color for the overlay and messages).
+    pin_info: Option<Value>,
 }
 
 impl BrowserHub {
@@ -802,6 +869,9 @@ impl BrowserHub {
             mode: BackendMode::from_env(),
             ocr: crate::ocr::OcrConfig::load(),
             config_dir: browser_config_dir(),
+            pin: None,
+            pin_group: None,
+            pin_info: None,
         }
     }
 
@@ -818,6 +888,233 @@ impl BrowserHub {
                 }
             }
         }
+    }
+
+    fn set_pin(&mut self, pin: Option<String>) {
+        self.cdp.pinned = pin.clone();
+        self.pin = pin;
+    }
+
+    fn set_pin_group(&mut self, group: Option<u64>, info: Option<Value>) {
+        self.pin_group = group;
+        self.pin_info = info;
+    }
+
+    /// Chrome tab ids accept a prefix (tabs_select); the pin matches the same way.
+    fn pin_matches(pin: &str, id: &str) -> bool {
+        id == pin || id.starts_with(pin)
+    }
+
+    /// Argument tail for the overlay pin() call: (hex, title, number) of the pinned group.
+    fn pin_tint(&self) -> String {
+        match self.pin_info.as_ref() {
+            Some(info) => format!(
+                "({}, {}, {})",
+                json!(info
+                    .get("hex")
+                    .and_then(Value::as_str)
+                    .unwrap_or("#8b5cf6")),
+                json!(info.get("title").and_then(Value::as_str).unwrap_or("")),
+                info.get("number").cloned().unwrap_or(Value::Null)
+            ),
+            None => "()".into(),
+        }
+    }
+
+    async fn pin_tab(&mut self, backend: &str, args: &Value) -> Result<Value> {
+        if backend == "extension" {
+            let selected = {
+                let context = self.extension.call("tabs_context", &json!({})).await?;
+                if context.get("groups").is_none() {
+                    bail!("the browser extension is outdated (no groups); reload OpenBrowse Browser Bridge at chrome://extensions");
+                }
+                context
+                    .get("selected")
+                    .and_then(|selected| selected.get("id"))
+                    .and_then(Value::as_i64)
+            };
+            let number = match args.get("group").and_then(Value::as_u64) {
+                Some(group) => {
+                    self.extension.group_info(group).await?;
+                    group
+                }
+                None => {
+                    // Pin the selected tab's group, creating one if the tab is ungrouped.
+                    let id = selected.context("no tab is selected to pin")?;
+                    self.extension.pin_store(json!({"tabId": id})).await?;
+                    self.extension
+                        .pin_get()
+                        .await?
+                        .context("the pin did not stick")?
+                }
+            };
+            let info = self.extension.group_info(number).await?;
+            self.set_pin_group(Some(number), Some(info.clone()));
+            if let Some(tab) = selected.or(self.extension.last_tab) {
+                tools::overlay(
+                    &tools::Conn::Ext {
+                        ext: &self.extension,
+                        tab,
+                    },
+                    &format!("pin{}", self.pin_tint()),
+                )
+                .await;
+            }
+            return Ok(json!({
+                "pinned_group": number,
+                "title": info.get("title"),
+            }));
+        }
+        if args.get("group").is_some() {
+            bail!("groups need the extension backend");
+        }
+        if self.pin.is_some() {
+            bail!("a tab is already pinned; tabs_unpin first");
+        }
+        self.cdp.ensure_page().await?;
+        let id = self
+            .cdp
+            .selected
+            .as_ref()
+            .map(|(id, _, _)| id.clone())
+            .context("no tab is selected to pin")?;
+        self.set_pin(Some(id.clone()));
+        if let Some(page) = self.cdp.page.as_ref() {
+            tools::overlay(&tools::Conn::Ws(page), &format!("pin{}", self.pin_tint())).await;
+        }
+        Ok(json!({"pinned": id}))
+    }
+
+    async fn unpin_tab(&mut self) -> Result<Value> {
+        if let Some(number) = self.pin_group.take() {
+            self.pin_info = None;
+            let _ = self.extension.pin_drop().await;
+            if let Some(tab) = self.extension.last_tab {
+                tools::overlay(&tools::Conn::Ext { ext: &self.extension, tab }, "unpin()").await;
+            }
+            return Ok(json!({"unpinned_group": number}));
+        }
+        let Some(unpinned) = self.pin.take() else {
+            bail!("no tab is pinned");
+        };
+        self.cdp.pinned = None;
+        let _ = self.extension.pin_drop().await;
+        let cdp_current = self
+            .cdp
+            .selected
+            .as_ref()
+            .map(|(id, _, _)| id == &unpinned)
+            .unwrap_or(false);
+        if cdp_current && let Some(page) = self.cdp.page.as_ref() {
+            tools::overlay(&tools::Conn::Ws(page), "unpin()").await;
+        }
+        Ok(json!({"unpinned": unpinned}))
+    }
+
+    /// While a group is pinned (extension backend): page work follows the group's tabs.
+    async fn enforce_group(&mut self, name: &str, args: &Value) -> Result<()> {
+        let Some(number) = self.pin_group else {
+            return Ok(());
+        };
+        let info = match self.extension.group_info(number).await {
+            Ok(info) => info,
+            Err(_) => {
+                // The group dissolved; drop the pin and carry on unpinned.
+                self.set_pin_group(None, None);
+                let _ = self.extension.pin_drop().await;
+                return Ok(());
+            }
+        };
+        self.pin_info = Some(info.clone());
+        let ids: Vec<i64> = info
+            .get("tabs")
+            .and_then(Value::as_array)
+            .map(|tabs| {
+                tabs.iter()
+                    .filter_map(|tab| tab.get("id").and_then(Value::as_i64))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let label = info
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let in_group = |id: &str| ids.iter().any(|tab| Self::pin_matches(&tab.to_string(), id));
+        match name {
+            "tabs_create" => bail!(
+                "group {label} is pinned to the agent; tabs_unpin first to open other tabs"
+            ),
+            "tabs_select" => {
+                let id = args.get("tab_id").and_then(Value::as_str).unwrap_or("");
+                if !in_group(id) {
+                    bail!("the agent is pinned to group {label}; tabs_unpin first to select {id}");
+                }
+            }
+            "tabs_close" => {
+                if let Some(id) = args.get("tab_id").and_then(Value::as_str)
+                    && in_group(id)
+                {
+                    bail!("refusing to close a tab of the pinned group {label}; tabs_unpin first");
+                }
+            }
+            _ => {
+                let selected = info.get("selected").and_then(Value::as_i64);
+                if selected.is_none_or(|tab| !ids.contains(&tab))
+                    && let Some(first) = ids.first()
+                {
+                    self.extension
+                        .request("tabs_select", json!({"tab_id": first.to_string()}))
+                        .await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// While a tab is pinned (CDP backend): page work is bound to it, other tabs are refused.
+    async fn enforce_pin(&mut self, name: &str, args: &Value, backend: &str) -> Result<()> {
+        if self.pin_group.is_some() {
+            return self.enforce_group(name, args).await;
+        }
+        let Some(pin) = self.pin.clone() else {
+            return Ok(());
+        };
+        match name {
+            "tabs_create" => {
+                bail!("tab {pin} is pinned to the agent; tabs_unpin first to open other tabs")
+            }
+            "tabs_select" => {
+                let id = args.get("tab_id").and_then(Value::as_str).unwrap_or("");
+                if !Self::pin_matches(&pin, id) {
+                    bail!("the agent is pinned to tab {pin}; tabs_unpin first to select {id}");
+                }
+            }
+            "tabs_close" => {
+                if let Some(id) = args.get("tab_id").and_then(Value::as_str)
+                    && Self::pin_matches(&pin, id)
+                {
+                    bail!("refusing to close the pinned tab {id}; tabs_unpin first");
+                }
+            }
+            "tabs_pin" | "tabs_unpin" | "tabs_context" | "close_browser" => {}
+            _ => {
+                if backend == "cdp" {
+                    let selected = self
+                        .cdp
+                        .selected
+                        .as_ref()
+                        .map(|(id, _, _)| id.clone())
+                        .unwrap_or_default();
+                    if !Self::pin_matches(&pin, &selected) {
+                        self.cdp.select_tab(&pin).await?;
+                    }
+                    if let Some(page) = self.cdp.page.as_ref() {
+                        tools::overlay(&tools::Conn::Ws(page), "pin()").await;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     async fn call(&mut self, name: &str, args: &Value) -> Result<Value> {
@@ -878,6 +1175,47 @@ impl BrowserHub {
 
     async fn call_tool(&mut self, name: &str, args: &Value) -> Result<Value> {
         let backend = self.backend().await;
+        if backend == "extension" {
+            // The toolbar popup can pin or cancel at any time; trust its storage over our cache.
+            let remote = self.extension.pin_get().await.unwrap_or(self.pin_group);
+            if remote != self.pin_group {
+                let was = self.pin_group.take();
+                let info = match remote {
+                    Some(number) => self.extension.group_info(number).await.ok(),
+                    None => None,
+                };
+                self.set_pin_group(remote, info);
+                if remote.is_none()
+                    && was.is_some()
+                    && let Some(tab) = self.extension.last_tab
+                {
+                    tools::overlay(&tools::Conn::Ext { ext: &self.extension, tab }, "unpin()").await;
+                }
+            }
+        }
+        if name == "tabs_pin" || name == "tabs_unpin" {
+            let mut value = if name == "tabs_pin" {
+                self.pin_tab(backend, args).await?
+            } else {
+                self.unpin_tab().await?
+            };
+            if let Some(object) = value.as_object_mut() {
+                object.insert("backend".into(), json!(backend));
+            }
+            return Ok(value);
+        }
+        if matches!(name, "tabs_group" | "group_info" | "tabs_ungroup") {
+            if backend != "extension" {
+                bail!("groups need the extension backend");
+            }
+            let mut value = self.extension.request(name, args.clone()).await?;
+            tools::scrub(&mut value);
+            if let Some(object) = value.as_object_mut() {
+                object.insert("backend".into(), json!(backend));
+            }
+            return Ok(value);
+        }
+        self.enforce_pin(name, args, backend).await?;
         let mut value = if name == "find" {
             let snapshot = if backend == "extension" {
                 self.extension.call("page_snapshot", &json!({})).await?
@@ -886,10 +1224,29 @@ impl BrowserHub {
             };
             find_in_snapshot(&snapshot, args)?
         } else if backend == "extension" {
-            self.extension.call(name, args).await?
+            let value = self.extension.call(name, args).await?;
+            if self.pin_group.is_some()
+                && let Some(tab) = self.extension.last_tab
+            {
+                // Keep the pin glow sticky across reloads, tinted to the pinned group.
+                tools::overlay(
+                    &tools::Conn::Ext { ext: &self.extension, tab },
+                    &format!("pin{}", self.pin_tint()),
+                )
+                .await;
+            }
+            value
         } else {
             call_cdp_tool(&mut self.cdp, name, args).await?
         };
+        if name == "close_browser" {
+            self.set_pin(None);
+            self.set_pin_group(None, None);
+        }
+        if name == "tabs_context" && let Some(object) = value.as_object_mut() {
+            object.insert("pinned".into(), json!(self.pin));
+            object.insert("pinned_group".into(), json!(self.pin_group));
+        }
         // Values seen in password / code / card fields never leave a tool result.
         tools::scrub(&mut value);
         if name == "screenshot" || name == "compare" {
@@ -1054,7 +1411,7 @@ fn tool_list() -> Vec<Value> {
     vec![
         tool(
             "tabs_context",
-            "List open Chrome tabs and the selected tab.",
+            "List open Chrome tabs and the selected tab (with the pinned tab, if any).",
             json!({"type":"object","properties":{},"additionalProperties":false}),
         ),
         tool(
@@ -1084,6 +1441,45 @@ fn tool_list() -> Vec<Value> {
                 "properties":{"tab_id":{"type":"string"}},
                 "additionalProperties":false
             }),
+        ),
+        tool(
+            "tabs_pin",
+            "Bind the agent's focus to a numbered group (extension backend): `group` picks it, omitted pins the selected tab's group (creating one if needed). Selecting outside the group is refused; re-pinning switches focus. On CDP without `group`, binds the selected tab.",
+            json!({
+                "type":"object",
+                "properties":{"group":{"type":"integer"},"tab_id":{"type":"string"}},
+                "additionalProperties":false
+            }),
+        ),
+        tool(
+            "tabs_unpin",
+            "Release the pinned group (or tab on CDP); tools may act on any tab again.",
+            json!({"type":"object","properties":{},"additionalProperties":false}),
+        ),
+        tool(
+            "tabs_group",
+            "Group the given tab ids into a numbered colored group (extension backend); the chip shows the number. Returns the group number, color and title.",
+            json!({
+                "type":"object",
+                "properties":{
+                    "tab_ids":{"type":"array","items":{"type":"integer"}},
+                    "title":{"type":"string"},
+                    "number":{"type":"integer"},
+                    "color":{"type":"string"}
+                },
+                "required":["tab_ids"],
+                "additionalProperties":false
+            }),
+        ),
+        tool(
+            "group_info",
+            "Everything about one numbered group: its tabs, color, pinned state and selection.",
+            json!({"type":"object","properties":{"number":{"type":"integer"}},"required":["number"],"additionalProperties":false}),
+        ),
+        tool(
+            "tabs_ungroup",
+            "Dissolve a numbered group (refused while it is pinned).",
+            json!({"type":"object","properties":{"number":{"type":"integer"}},"required":["number"],"additionalProperties":false}),
         ),
         tool(
             "navigate",
@@ -1239,7 +1635,16 @@ async fn call_cdp_tool(browser: &mut Browser, name: &str, args: &Value) -> Resul
     match name {
         "tabs_context" => {
             let running = browser.port > 0;
-            let tabs = browser.tabs().await?;
+            let mut tabs = browser.tabs().await?;
+            for tab in &mut tabs {
+                let pinned = tab
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| browser.is_pinned(id));
+                if let Some(object) = tab.as_object_mut() {
+                    object.insert("pinned".into(), json!(pinned));
+                }
+            }
             Ok(json!({
                 "running": running,
                 "tabs": tabs,
@@ -1505,6 +1910,9 @@ mod tests {
         for expected in [
             "tabs_context",
             "tabs_create",
+            "tabs_select",
+            "tabs_pin",
+            "tabs_unpin",
             "navigate",
             "read_page",
             "click",
@@ -1516,5 +1924,13 @@ mod tests {
         ] {
             assert!(names.iter().any(|name| name == expected), "{expected}");
         }
+    }
+
+    #[test]
+    fn pin_matches_by_prefix() {
+        assert!(BrowserHub::pin_matches("ABC123", "ABC123"));
+        assert!(BrowserHub::pin_matches("ABC123", "ABC123DEF456"));
+        assert!(!BrowserHub::pin_matches("ABC123", "XYZ789"));
+        assert!(!BrowserHub::pin_matches("ABC123", "AB"));
     }
 }

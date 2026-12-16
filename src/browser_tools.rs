@@ -308,13 +308,20 @@ root.innerHTML=`<style>
 :host{all:initial}
 .frame{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease;border-radius:6px;
  box-shadow:inset 0 0 0 2px rgba(255,122,26,.85),inset 0 0 22px 6px rgba(255,122,26,.35),inset 0 0 60px 10px rgba(255,90,140,.12)}
+.frame.focus{opacity:1;box-shadow:inset 0 0 0 2px rgba(255,122,26,.45),inset 0 0 16px 3px rgba(255,122,26,.14)}
 .frame.on{opacity:1;animation:${reduce?"none":"breathe 2.4s ease-in-out infinite"}}
+.frame.pinned{opacity:1;animation:none;box-shadow:inset 0 0 0 3px var(--ob-pin,#8b5cf6),inset 0 0 26px 6px color-mix(in srgb,var(--ob-pin,#8b5cf6) 45%,transparent),inset 0 0 70px 12px color-mix(in srgb,var(--ob-pin,#8b5cf6) 16%,transparent)}
 @keyframes breathe{50%{box-shadow:inset 0 0 0 2px rgba(255,140,40,1),inset 0 0 30px 9px rgba(255,122,26,.45),inset 0 0 80px 14px rgba(255,90,140,.18)}}
 .pill{position:fixed;top:10px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:opacity .25s,transform .25s;
  font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#1d0f02;background:linear-gradient(90deg,#ffb15c,#ff7a1a);
  padding:6px 12px 6px 10px;border-radius:999px;box-shadow:0 4px 18px rgba(255,122,26,.45);white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
 .pill.on{opacity:1;transform:translate(-50%,0)}
+.pill.dim{opacity:.55}.pill.dim i{animation:none;opacity:.5}
 .pill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1d0f02;margin-right:7px;vertical-align:1px;animation:${reduce?"none":"blink 1s infinite"}}
+.pill.pin{background:linear-gradient(90deg,var(--ob-pin,#8b5cf6),color-mix(in srgb,var(--ob-pin,#8b5cf6) 70%,black));color:#f6f3ff;box-shadow:0 4px 18px color-mix(in srgb,var(--ob-pin,#8b5cf6) 50%,transparent)}
+.pill.pin i{background:#f6f3ff;animation:none}
+.bar{position:fixed;top:0;left:0;right:0;height:3px;opacity:0;transition:opacity .25s;background:linear-gradient(90deg,color-mix(in srgb,var(--ob-pin,#8b5cf6) 65%,white),var(--ob-pin,#8b5cf6),color-mix(in srgb,var(--ob-pin,#8b5cf6) 65%,white));box-shadow:0 1px 10px color-mix(in srgb,var(--ob-pin,#8b5cf6) 65%,transparent)}
+.bar.on{opacity:1}
 @keyframes blink{50%{opacity:.25}}
 .cur{position:fixed;left:0;top:0;width:22px;height:26px;opacity:0;transform:translate(-100px,-100px);
  transition:${reduce?"opacity .2s":"transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s"};filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
@@ -327,22 +334,25 @@ root.innerHTML=`<style>
 .chev{position:fixed;left:0;top:0;font:700 16px/1 sans-serif;color:#ff7a1a;animation:fade .6s ease-out forwards}
 @keyframes fade{from{opacity:1}to{opacity:0}}
 </style>
-<div class=frame></div><div class=pill><i></i><span></span></div>
+<div class=frame></div><div class=bar></div><div class=pill><i></i><span></span></div>
 <div class=cur><svg width=22 height=26 viewBox="0 0 22 26"><path d="M2 1.5 L2 20.5 L7.2 15.6 L10.6 23.6 L14 22.1 L10.7 14.3 L17.6 14.3 Z" fill="#ff7a1a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span class=tag>OpenBrowse</span></div>`;
 document.documentElement.appendChild(host);
-const frame=root.querySelector(".frame"),pill=root.querySelector(".pill"),label=root.querySelector(".pill span"),cur=root.querySelector(".cur");
-let x=-100,y=-100,t1=0,t2=0;
-const idle=()=>{clearTimeout(t1);clearTimeout(t2);t1=setTimeout(()=>{frame.classList.remove("on");pill.classList.remove("on");cur.classList.add("dim")},4000);t2=setTimeout(()=>cur.classList.remove("on","dim"),10000)};
+const frame=root.querySelector(".frame"),bar=root.querySelector(".bar"),pill=root.querySelector(".pill"),label=root.querySelector(".pill span"),cur=root.querySelector(".cur");
+let x=-100,y=-100,t1=0,t2=0,pinLabel="📌 OpenBrowse is pinned to this tab";
+const idle=()=>{clearTimeout(t1);clearTimeout(t2);t1=setTimeout(()=>{if(api.pinnedFlag){frame.classList.remove("on");pill.classList.remove("dim");label.textContent=pinLabel;return}frame.classList.remove("on");pill.classList.add("dim");label.textContent="OpenBrowse focused";cur.classList.add("dim")},4000);t2=setTimeout(()=>cur.classList.remove("on","dim"),10000)};
 const fx=(cls,px,py,text)=>{const d=document.createElement("div");d.className=cls;if(text)d.textContent=text;d.style.setProperty("--p",`translate(${px}px,${py}px)`);d.style.transform=`translate(${px}px,${py}px)`;root.appendChild(d);setTimeout(()=>d.remove(),700)};
 const api={host,
- show(text){frame.classList.add("on");pill.classList.add("on");label.textContent="OpenBrowse is working"+(text?" · "+text:"");if(x>-100){cur.classList.add("on");cur.classList.remove("dim")}idle()},
+ show(text){frame.classList.add("on","focus");pill.classList.add("on");pill.classList.remove("dim");label.textContent=(api.pinnedFlag?"📌 OpenBrowse is working on the pinned tab":"OpenBrowse is working")+(text?" · "+text:"");if(x>-100){cur.classList.add("on");cur.classList.remove("dim")}idle()},
+ markFocus(){frame.classList.add("focus");pill.classList.add("on","dim");label.textContent="OpenBrowse focused"},
+ pin(c,t,n){api.pinnedFlag=true;clearTimeout(t1);clearTimeout(t2);frame.classList.add("pinned","focus");bar.classList.add("on");pill.classList.add("on","pin");pill.classList.remove("dim");if(c){root.style.setProperty("--ob-pin",c)}else{root.style.removeProperty("--ob-pin")}pinLabel="📌 OpenBrowse is pinned to "+(t||"the group")+(n!=null?" (#"+n+")":"");label.textContent=pinLabel},
+ unpin(){api.pinnedFlag=false;frame.classList.remove("pinned");bar.classList.remove("on");pill.classList.remove("pin");api.markFocus()},
  moveTo(px,py){x=px;y=py;cur.classList.add("on");cur.classList.remove("dim");cur.style.transform=`translate(${px-2}px,${py-1}px)`;idle()},
  click(px,py){api.moveTo(px,py);setTimeout(()=>fx("fx",px,py),reduce?0:280)},
  type(px,py){if(px!=null)api.moveTo(px,py);fx("chev",x+14,y-14,"⌨")},
  scroll(px,py,dy){api.moveTo(px,py);fx("chev",px+16,py,dy<0?"▲":"▼")},
  key(){if(x>-100)fx("fx",x,y)},
  capture(hidden){host.style.visibility=hidden?"hidden":"visible"},
- hide(){frame.classList.remove("on");pill.classList.remove("on");cur.classList.remove("on","dim")}};
+ hide(){api.pinnedFlag=false;frame.classList.remove("on","focus","pinned");bar.classList.remove("on");pill.classList.remove("on","dim","pin");cur.classList.remove("on","dim")}};
 window.__openbrowseOverlay=api;return true})()"##;
 
 /// Run one overlay call (installing the overlay first if the page lost it). Never fails a tool.

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBrowse — a real browser for coding agents</title>
+<meta name="description" content="OpenBrowse gives OpenCode and any MCP client a real Chrome over MCP: navigate, click, read, screenshot, inspect, debug, compare. 28 tools, secrets scrubbed.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0c0c;
+    --phos: #b8ffb0;
+    --dim: #7ea87a;
+    --struct: #4a4a4a;
+    --flare: #ff7a1a;
+    --u: 8px;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--bg); }
+  body {
+    background: var(--bg);
+    color: var(--phos);
+    font: 400 14px/1.55 var(--mono);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection { background: var(--flare); color: var(--bg); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border: 3px solid var(--bg); }
+  :focus-visible { outline: 2px solid var(--flare); outline-offset: 2px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 calc(var(--u) * 3); }
+
+  /* ---------- header ---------- */
+  header { padding: calc(var(--u) * 2) 0; border-bottom: 1px solid var(--struct); }
+  .strip { display: flex; align-items: center; gap: calc(var(--u) * 3); flex-wrap: wrap; }
+  .mark { display: flex; align-items: center; gap: var(--u); }
+  .mark svg { display: block; }
+  .word { font: 700 14px/1 var(--mono); letter-spacing: .14em; }
+  .readouts { display: flex; gap: calc(var(--u) * 3); margin-left: auto; flex-wrap: wrap; }
+  .ro { display: flex; flex-direction: column; gap: 2px; }
+  .ro b { font: 500 13px/1 var(--mono); }
+  .ro span { font-size: 12px; letter-spacing: .14em; color: var(--dim); }
+  nav { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+  nav a { color: var(--phos); text-decoration: none; font-size: 12px; letter-spacing: .08em; padding: 4px 0; }
+  nav a:hover { color: var(--flare); }
+
+  /* ---------- first viewport ---------- */
+  .spread { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: calc(var(--u) * 4); padding: calc(var(--u) * 5) 0 calc(var(--u) * 4); }
+  h1 { font: 700 clamp(24px, 3.6vw, 40px)/1.22 var(--mono); letter-spacing: .03em; text-transform: uppercase; }
+  .lede { margin-top: calc(var(--u) * 2); max-width: 62ch; font-size: 13.5px; }
+  .lede p + p { margin-top: 4px; color: var(--dim); }
+
+  .install { margin-top: calc(var(--u) * 4); }
+  .stamp-row { display: flex; align-items: baseline; gap: calc(var(--u) * 2); flex-wrap: wrap; margin-bottom: calc(var(--u) * 1.5); }
+  .stamp {
+    display: inline-block; font: 700 12px/1 var(--mono); letter-spacing: .14em;
+    border: 1px solid var(--phos); color: var(--phos); background: transparent;
+    padding: 7px 10px; cursor: pointer;
+  }
+  .stamp:hover { background: var(--phos); color: var(--bg); }
+  #copy-all { border-color: var(--flare); color: var(--flare); }
+  #copy-all:hover { background: var(--flare); color: var(--bg); }
+  .stamp.copied { border-color: var(--flare); color: var(--flare); background: transparent; }
+  .margin-note { font-size: 12px; color: var(--dim); }
+  .step { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: var(--u); align-items: start; margin-top: var(--u); }
+  .step .n { font: 500 12px/1.8 var(--mono); color: var(--dim); }
+  .step code { font: 400 12px/1.7 var(--mono); display: block; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+  .step .stamp { padding: 5px 8px; }
+
+  /* ---------- ascii scene ---------- */
+  .scene { border: 1px solid var(--struct); display: flex; flex-direction: column; align-self: start; }
+  .scene-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--struct); font-size: 12px; letter-spacing: .14em; }
+  .live { color: var(--flare); }
+  #step-count { color: var(--dim); }
+  .scene pre {
+    padding: 14px 12px; font: 400 12px/1.4 var(--mono); color: var(--phos);
+    overflow: hidden; min-height: 15em; text-align: center;
+  }
+  .scene-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--struct); font-size: 12px; }
+  .scene-foot .who { color: var(--dim); }
+  #step-count { margin-left: auto; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #pill { color: var(--flare); }
+  .cur { animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .log { border-top: 1px solid var(--struct); }
+  .log-row {
+    display: grid; grid-template-columns: 26px 52px minmax(0, 1fr); gap: var(--u);
+    width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid transparent;
+    color: var(--phos); font: 400 12px/1.6 var(--mono); padding: 7px 12px; cursor: pointer;
+  }
+  .log-row:first-child { border-top: 0; }
+  .log-row .a { color: var(--dim); font-weight: 700; font-size: 12px; letter-spacing: .08em; padding-top: 1px; }
+  .log-row .n { color: var(--dim); }
+  .log-row:hover { background: rgba(184, 255, 176, .06); }
+  .log-row[aria-current="true"] { background: rgba(255, 122, 26, .1); box-shadow: inset 2px 0 0 var(--flare); }
+  .log-row[aria-current="true"] .n { color: var(--flare); }
+  .redact { display: inline-block; width: 58px; height: 11px; background: var(--phos); vertical-align: baseline; transform: translateY(0); }
+  .log-cap { padding: 8px 12px; border-top: 1px solid var(--struct); font-size: 12px; letter-spacing: .08em; color: var(--dim); }
+
+  /* ---------- data rows ---------- */
+  section.mod { padding: calc(var(--u) * 3.5) 0; border-top: 1px solid var(--struct); }
+  .mod-head { display: flex; justify-content: space-between; gap: calc(var(--u) * 2); font: 400 12px/1.4 var(--mono); letter-spacing: .1em; color: var(--dim); margin: 0 0 calc(var(--u) * 1.5); }
+  .sh-title { font-size: 12px; letter-spacing: .1em; color: var(--dim); }
+  .row { display: grid; grid-template-columns: 70px 44px minmax(0, 1fr); gap: var(--u); align-items: baseline; margin-top: 6px; font-size: 12.5px; }
+  .row .a { font-weight: 700; font-size: 12px; letter-spacing: .08em; color: var(--dim); }
+  .row .c { color: var(--dim); }
+  .row .t { word-break: break-word; }
+  .note { margin-top: calc(var(--u) * 2); font-size: 12.5px; color: var(--dim); }
+
+  footer { padding: calc(var(--u) * 3) 0 calc(var(--u) * 5); border-top: 1px solid var(--struct); }
+  .foot { display: flex; align-items: center; gap: calc(var(--u) * 3); flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+  .foot a { color: var(--phos); }
+  .foot .sp { margin-left: auto; }
+
+  @media (max-width: 900px) {
+    .spread { grid-template-columns: 1fr; padding-top: calc(var(--u) * 3); }
+    .readouts { margin-left: 0; }
+    .scene pre { font-size: 11px; }
+    .step code { white-space: normal; } /* wrap at spaces, tokens stay whole */
+    .step { grid-template-columns: 26px minmax(0, 1fr); }
+    .step .stamp { grid-column: 2; justify-self: start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="strip">
+    <div class="mark">
+      <svg width="34" height="16" viewBox="0 0 34 16" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="2" height="16"/><rect x="4" y="0" width="1" height="16"/><rect x="7" y="0" width="3" height="16"/><rect x="12" y="0" width="1" height="16"/><rect x="15" y="0" width="2" height="16"/><rect x="19" y="0" width="1" height="16"/><rect x="22" y="0" width="3" height="16"/><rect x="27" y="0" width="1" height="16"/><rect x="30" y="0" width="2" height="16"/></g></svg>
+      <span class="word">OPENBROWSE</span>
+    </div>
+    <div class="readouts">
+      <div class="ro"><b>28</b><span>TOOLS</span></div>
+      <div class="ro"><b>02</b><span>BACKENDS</span></div>
+      <div class="ro"><b>MIT</b><span>LICENSE</span></div>
+      <div class="ro"><b>v0.1.0</b><span>RELEASE</span></div>
+    </div>
+    <nav aria-label="sections">
+      <a href="#session">SESSION</a>
+      <a href="#tools">TOOLS</a>
+      <a href="#install">INSTALL</a>
+      <a href="https://github.com/vortex-303/openbrowse">GITHUB</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="spread">
+    <div>
+      <h1>A real browser for coding agents</h1>
+      <div class="lede">
+        <p>OpenBrowse gives OpenCode and any MCP client a real Chrome.</p>
+        <p>Navigate, click, read, screenshot, inspect, debug, compare — over MCP, with secrets scrubbed.</p>
+      </div>
+
+      <div class="install" id="install">
+        <h2 class="sr">Install procedure</h2>
+        <div class="stamp-row">
+          <button class="stamp" id="copy-all">COPY PROCEDURE</button>
+          <span class="margin-note">step 01 clones shallow; step 02 needs cargo/rust and prints installed ~/.local/bin/openbrowse; step 03 registers the MCP server + /web-review + /web-compare</span>
+        </div>
+        <div class="step"><span class="n">01</span><code id="s1">git clone --depth 1 https://github.com/vortex-303/openbrowse &amp;&amp; cd openbrowse</code><button class="stamp" data-copy="s1">COPY</button></div>
+        <div class="step"><span class="n">02</span><code id="s2">scripts/install.sh</code><button class="stamp" data-copy="s2">COPY</button></div>
+        <div class="step"><span class="n">03</span><code id="s3">add packages/opencode-plugin to plugins in ~/.config/opencode/opencode.json</code><button class="stamp" data-copy="s3">COPY</button></div>
+        <span id="copy-live" class="sr" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="scene" id="session">
+      <div class="scene-head"><span class="live">● LIVE</span><h2 class="sr">Agent session — synthetic demo</h2><span class="sh-title">AGENT SESSION</span></div>
+      <pre id="frame" aria-hidden="true"></pre>
+      <div class="scene-foot"><span class="who" aria-hidden="true">agent ▸</span><span id="pill" aria-hidden="true"></span><span class="cur" aria-hidden="true">▌</span><span id="step-count">STEP 01/07</span></div>
+      <div class="log" id="log" role="group" aria-label="session log — select a step"></div>
+      <div class="log-cap">SESSION LOG — SYNTHETIC, PRINTED FROM THE TOOL CONTRACT · SELECT A STEP</div>
+    </div>
+  </div>
+
+  <section class="mod" id="tools">
+    <h2 class="mod-head"><span>TOOL AREAS — 06 GROUPS</span><span>28 TOOLS</span></h2>
+    <div id="areas"></div>
+  </section>
+
+  <section class="mod">
+    <h2 class="mod-head"><span>BACKENDS — 02 PATHS</span></h2>
+    <div class="row"><span class="a">CDP</span><span class="c">01</span><span class="t">isolated Chrome, own profile, windowed or headless</span></div>
+    <div class="row"><span class="a">EXT</span><span class="c">02</span><span class="t">your signed-in Chrome via MV3 extension + native host</span></div>
+    <p class="note">Passwords, one-time codes and card values are scrubbed from every tool result and masked in captures. <span class="redact" role="img" aria-label="redacted"></span></p>
+  </section>
+
+  <section class="mod">
+    <h2 class="mod-head"><span>EVIDENCE — VERIFIED</span></h2>
+    <div class="row"><span class="a">CARGO</span><span class="c">17/17</span><span class="t">tests pass</span></div>
+    <div class="row"><span class="a">SMOKE</span><span class="c">16/16</span><span class="t">live browser checks pass</span></div>
+    <div class="row"><span class="a">BIN</span><span class="c">04</span><span class="t">macOS arm64/x86_64 · Linux x86_64/arm64</span></div>
+  </section>
+
+  <section class="mod">
+    <h2 class="mod-head"><span>AGENT OVERLAY — VISIBLE AT ALL TIMES</span></h2>
+    <div class="row"><span class="a">GLOW</span><span class="c">01</span><span class="t">frame marks the tab the agent drives</span></div>
+    <div class="row"><span class="a">CURSOR</span><span class="c">02</span><span class="t">agent pointer glides, clicks ripple, keys flash</span></div>
+    <div class="row"><span class="a">PILL</span><span class="c">03</span><span class="t">status reads what the agent is doing now</span></div>
+    <div class="row"><span class="a">PIN</span><span class="c">04</span><span class="t">tabs_pin binds the agent to one tab; other tabs refused</span></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="foot">
+    <span>github.com/vortex-303/openbrowse</span>
+    <span>MIT · v0.1.0</span>
+    <span class="sp">rendered in phosphor</span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- product data: 28 tools, six areas ----
+  const TOOLS = [
+    ["TABS", "tabs_context"], ["TABS", "tabs_create"], ["TABS", "tabs_select"], ["TABS", "tabs_close"], ["TABS", "tabs_pin"], ["TABS", "tabs_unpin"], ["TABS", "navigate"],
+    ["READ", "read_page"], ["READ", "page_snapshot"], ["READ", "find"],
+    ["ACT", "click"], ["ACT", "type"], ["ACT", "form_input"], ["ACT", "key"], ["ACT", "scroll"], ["ACT", "scroll_to"],
+    ["VIEW", "screenshot"], ["VIEW", "viewport"], ["VIEW", "inspect"], ["VIEW", "design_audit"], ["VIEW", "compare"],
+    ["DEBUG", "console_messages"], ["DEBUG", "network_requests"], ["DEBUG", "response_body"], ["DEBUG", "perf"], ["DEBUG", "eval"], ["DEBUG", "wait_for"],
+    ["LIFE", "close_browser"]
+  ];
+  const AREAS = ["TABS", "READ", "ACT", "VIEW", "DEBUG", "LIFE"];
+  $("areas").innerHTML = AREAS.map(a => {
+    const names = TOOLS.filter(t => t[0] === a).map(t => t[1]).join(" · ");
+    return `<div class="row"><span class="a">${a}</span><span class="c">${String(TOOLS.filter(t => t[0] === a).length).padStart(2, "0")}</span><span class="t">${names}</span></div>`;
+  }).join("");
+
+  // ---- ascii scene: synthetic session, 7 steps ----
+  const W = 48;
+  const chrome = (body) => {
+    const top = "┌─[OPENBROWSE]" + "─".repeat(W - 15) + "┐";
+    const bot = "└" + "─".repeat(W - 2) + "┘";
+    const mid = body.map(l => "│ " + l.padEnd(W - 4) + " │");
+    return [top, ...mid, bot].join("\n");
+  };
+  const STEPS = [
+    { area: "TABS", pill: "creating tab",
+      log: `tabs_create openbrowse.pages.dev`,
+      body: [
+        "tabs_create ▸ openbrowse.pages.dev",
+        "",
+        "██████████████████████░░░░░░░░░░░░░░  47%",
+        "",
+        "address bar locked to the agent's tab",
+        "",
+        "",
+        ""
+      ] },
+    { area: "READ", pill: "reading page",
+      log: `read_page → nav, heading, install`,
+      body: [
+        "read_page ▸ 412 nodes",
+        "NAV    HOME   DOCS   INSTALL   GITHUB",
+        "█████  ██████  ██████  ██████  ██████",
+        "███████████████████  ████████  ████████",
+        "░░░░░░░░░░░░░░░░░░░  ░░░░░░░░  ░░░░░░░░",
+        "",
+        "",
+        ""
+      ] },
+    { area: "ACT", pill: "typing — value masked",
+      log: `type "password" <span class="redact" role="img" aria-label="redacted"></span> — scrubbed from the result`,
+      body: [
+        "type ▸ password field",
+        "email     [ n@dev.io            ]",
+        "password  [ ████████████████    ]",
+        "          ↑ masked in results and captures",
+        "",
+        "",
+        "",
+        ""
+      ] },
+    { area: "VIEW", pill: "auditing hero",
+      log: `design_audit → contrast 4.9:1 pass, spacing drift 2px`,
+      body: [
+        "design_audit ▸ region: hero",
+        "contrast    4.9:1    PASS",
+        "spacing     drift 2px",
+        "████████████████████░░░░░░░░  audited",
+        "",
+        "",
+        "",
+        ""
+      ] },
+    { area: "VIEW", pill: "comparing",
+      log: `compare vs. reference design — 72% region match`,
+      body: [
+        "compare ▸ vs. reference design",
+        "live █████████████████  ref ██████████",
+        "region match   72%",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ] },
+    { area: "DEBUG", pill: "reading console",
+      log: `console_messages → 0 errors, 1 warning`,
+      body: [
+        "console_messages",
+        "0 errors · 1 warning",
+        "warn: deprecated API  site.js:88",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ] },
+    { area: "LIFE", pill: "disposing profile",
+      log: `close_browser — profile disposed`,
+      body: [
+        "close_browser",
+        "profile disposed",
+        "░░░░░░░░░░░░░░░░░░░░░░░░░░░░",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ] }
+  ];
+
+  // ---- log rows (real text, the accessible surface) ----
+  $("log").innerHTML = STEPS.map((s, i) =>
+    `<button class="log-row" data-i="${i}"><span class="n">${String(i + 1).padStart(2, "0")}</span><span class="a">${s.area}</span><span>${s.log}</span></button>`
+  ).join("");
+  const rows = [...document.querySelectorAll(".log-row")];
+
+  let cur = reduce ? 2 : 0; // reduced motion: static mid-session frame, scrub visible
+  let timer = 0;
+  const render = () => {
+    const s = STEPS[cur];
+    $("frame").textContent = chrome(s.body);
+    $("pill").textContent = s.pill;
+    $("step-count").textContent = `STEP ${String(cur + 1).padStart(2, "0")}/07`;
+    rows.forEach((r, i) => r.setAttribute("aria-current", String(i === cur)));
+  };
+  const setStep = (i, user) => {
+    cur = i; render();
+    if (user && timer) { clearInterval(timer); timer = setInterval(() => setStep((cur + 1) % STEPS.length), 1700); }
+  };
+  rows.forEach((r, i) => r.addEventListener("click", () => setStep(i, true)));
+  render();
+  if (!reduce) timer = setInterval(() => setStep((cur + 1) % STEPS.length), 1700);
+
+  // ---- copy stamps (with denial fallback + live region) ----
+  const flash = (b, txt) => { const o = b.textContent; b.textContent = txt; b.classList.add("copied"); setTimeout(() => { b.textContent = o; b.classList.remove("copied"); }, 1400); };
+  const say = (msg) => { $("copy-live").textContent = msg; };
+  const write = (text, b, done) => {
+    navigator.clipboard.writeText(text)
+      .then(() => { flash(b, done); say("Copied to clipboard"); })
+      .catch(() => { flash(b, "SELECT + ⌘C"); say("Clipboard blocked — select the command and copy manually"); });
+  };
+  document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => write($(b.dataset.copy).textContent, b, "COPIED")));
+  $("copy-all").addEventListener("click", () => write(["s1", "s2", "s3"].map(i => $(i).textContent).join("\n"), $("copy-all"), "COPIED ✓"));
+})();
+</script>
+</body>
+</html>

@@ -10,11 +10,11 @@ OpenCode / any MCP client ──stdio MCP──► openbrowse mcp
                                             └── your Chrome (extension)   → existing tabs & logins
 ```
 
-## Tools (26)
+## Tools (28)
 
 | Area | Tools | Use it for |
 |---|---|---|
-| Tabs / navigation | `tabs_context`, `tabs_create`, `tabs_select`, `tabs_close`, `navigate` | open a dev server, staging, or `file://` build; switch tabs |
+| Tabs / navigation | `tabs_context`, `tabs_create`, `tabs_select`, `tabs_close`, `tabs_pin`, `tabs_unpin`, `navigate` | open a dev server, staging, or `file://` build; switch tabs; pin the agent to one tab |
 | Reading | `read_page`, `page_snapshot`, `find` | page text; compact accessibility tree with **stable refs**; find elements/images/text |
 | Interaction | `click`, `type`, `form_input`, `key`, `scroll`, `scroll_to` | trusted mouse/keyboard input, by ref or selector |
 | Visual / design | `screenshot`, `viewport`, `inspect`, `design_audit`, `compare` | screenshots as real image blocks; responsive presets; computed styles, tokens, WCAG contrast; all colours/fonts/spacing on the page; pixel diff against a design image or another URL |
@@ -42,7 +42,7 @@ scripts/install.sh            # builds release, installs ~/.local/bin/openbrowse
 }
 ```
 
-That auto-registers the `openbrowse` MCP server (26 tools, no manual `mcp.servers` entry) and adds two slash commands:
+That auto-registers the `openbrowse` MCP server (28 tools, no manual `mcp.servers` entry) and adds two slash commands:
 
 - `/web-review <url>` — console errors, failed requests, screenshot, design audit, inspect, prioritized revisions.
 - `/web-compare <url> <design>` — pixel-compare a page against a design image or reference URL, explain mismatches, re-check after edits.

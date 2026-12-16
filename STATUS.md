@@ -1,6 +1,6 @@
 # OpenBrowse — STATUS
 
-Last updated: 2026-12-14.
+Last updated: 2026-12-15.
 
 ## What this is
 
@@ -38,9 +38,18 @@ no remote yet). Binary installed at `~/.local/bin/openbrowse` (v0.1.0).
   - server log → `mcp connected server=openbrowse tools=26`;
   - API `/api/mcp` for that location → `openbrowse connected`; `/api/command` → `web-review`, `web-compare` registered alongside built-in `review`.
 
+### Pinned-tab highlighting (2026-12-15)
+
+- In-page overlay: pinned gets its own violet treatment — violet frame glow, violet status pill with a 📌 label, and a persistent 3px violet top bar that stays while pinned (`OVERLAY_JS` in `src/browser_tools.rs`).
+- Extension toolbar: real action icons (`extension/icons/`) plus a violet "PIN" badge and a "pinned to tab N" title while pinned; badge/title re-sync at startup and when the pinned tab is closed (`extension/src/background.js`).
+- Colored tab group (always on): pinning moves the tab into a purple group titled "🤖 agent"; unpinning dissolves it (only OpenBrowse's own group is ever ungrouped).
+- `tabs_context` marks each tab with `pinned` (CDP `Browser::is_pinned`; extension reads storage); top-level `pinned` id unchanged.
+- `smoke.py` tool count 26 → 28 (stale since the pin tools landed; README already said 28).
+- Chrome's tab strip and its "started debugging" infobar are Chrome-owned surfaces: no extension/CDP API recolors them. Group + badge + overlay are the closest available marks.
+
 ### Verification
 
-- `cargo test`: 17/17.
+- `cargo test`: 18/18 (2026-12-15).
 - MCP image content fix: OpenCode rejected the Anthropic-style `{type:"image",source:{media_type,data}}` block; server now emits MCP-spec `{type:"image", data, mimeType}`; verified in live session (screenshot rendered in-chat) and in smoke.
 - `python3 scripts/smoke.py`: 16/16 checks with isolated headless Chrome (navigate, page_snapshot refs, console error, inspect contrast/tokens, design_audit, screenshot image block, latest.png, click, eval, read_page, compare mismatch=0.0 + image, activity.jsonl, close).
 - Extension bridge plumbing: fake-extension probe passed native host `ready` → `hello` → MCP `tabs_context` → host forward → fake response. Installer tested with a temp HOME (writes all browser manifests + wrapper).

@@ -101,7 +101,7 @@ def main():
         proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         proc.stdin.flush()
         tools = [t["name"] for t in rpc("tools/list")["result"]["tools"]]
-        check("tools/list", len(tools) == 26, f"{len(tools)} tools")
+        check("tools/list", len(tools) == 31, f"{len(tools)} tools")
 
         result, data = call("navigate", {"url": f"http://127.0.0.1:{port}/"})
         check("navigate", not result.get("isError"), data.get("url", data.get("raw", "")[:80]))
