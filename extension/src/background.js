@@ -431,7 +431,8 @@ async function handleTool(message) {
       if (params.group !== false) {
         try {
           const groups = await chrome.tabGroups.query({});
-          const open = groups.find((g) => g.title === "OpenBrowse");
+          // Groups are titled "#N OpenBrowse" by the registry — match the suffix, not the bare name.
+          const open = groups.find((g) => g.title === "OpenBrowse" || g.title.endsWith(" OpenBrowse"));
           if (open) {
             await chrome.tabs.group({ tabIds: [tab.id], groupId: open.id });
           } else {
